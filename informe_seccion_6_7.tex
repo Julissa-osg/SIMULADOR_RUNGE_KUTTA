@@ -1,0 +1,92 @@
+% ============================================================================
+% BORRADOR PARA LAS SECCIONES 6 Y 7 DEL INFORME DE MÉTODOS NUMÉRICOS
+% Rol: Integrante 4 - Implementación y Conclusiones
+% ============================================================================
+
+\section{Implementación y conclusiones}
+
+\subsection{Implementación del método en un lenguaje de programación}
+
+El método de Runge-Kutta se implementó como una aplicación web interactiva desarrollada en \textbf{TypeScript} sobre \textbf{React} y \textbf{Vite}, ejecutándose directamente en el navegador sin requerir instalaciones adicionales por parte del usuario. La lógica matemática se separó en un núcleo numérico independiente de la interfaz gráfica (\texttt{src/core/odeSolvers.ts}), acompañado de un analizador sintáctico de expresiones matemáticas (\texttt{src/core/expressionParser.ts}) que evalúa ecuaciones diferenciales arbitrarias de forma segura sin recurrir a ejecución dinámica insegura (\texttt{eval}).
+
+El simulador implementa de manera uniforme tres esquemas de integración para Problemas de Valor Inicial (PVI) de la forma $\frac{dy}{dx} = f(x, y)$ con $y(x_0) = y_0$:
+\begin{itemize}
+    \item \textbf{Método de Euler} (orden 1, error global $O(h)$).
+    \item \textbf{Método de Runge-Kutta de segundo orden (RK2)} en su variante del punto medio (orden 2, error global $O(h^2)$).
+    \item \textbf{Método de Runge-Kutta de cuarto orden (RK4)} clásico (orden 4, error global $O(h^4)$).
+\end{itemize}
+
+\subsection{Explicación del algoritmo o pseudocódigo}
+
+El procedimiento general implementado para el método RK4 sigue los pasos estructurados que permiten automatizar el cálculo desde la condición inicial hasta el límite $x_f$:
+
+\begin{verbatim}
+ALGORITMO RungeKutta4(f, x0, y0, h, xf)
+1. Ingresar la función diferencial f(x, y).
+2. Establecer los valores iniciales x <- x0, y <- y0.
+3. Definir el tamaño del paso h y el límite superior xf.
+4. Mientras x < xf hacer:
+     h_actual <- min(h, xf - x)
+     k1 <- f(x, y)
+     k2 <- f(x + h_actual / 2, y + (h_actual / 2) * k1)
+     k3 <- f(x + h_actual / 2, y + (h_actual / 2) * k2)
+     k4 <- f(x + h_actual, y + h_actual * k3)
+     phi <- (k1 + 2 * k2 + 2 * k3 + k4) / 6
+     y <- y + h_actual * phi
+     x <- x + h_actual
+     Registrar (x, y, k1, k2, k3, k4)
+5. Mostrar la tabla comparativa y las gráficas de resultados.
+FIN ALGORITMO
+\end{verbatim}
+
+\subsection{Desarrollo del simulador}
+
+El simulador fue diseñado bajo una arquitectura de cuatro estaciones de trabajo sincronizadas con estado compartido:
+\begin{enumerate}
+    \item \textbf{Estación 01 — Simulador y Gráficas:} permite ingresar cualquier ecuación diferencial $\frac{dy}{dx} = f(x, y)$, condiciones iniciales $(x_0, y_0)$, tamaño de paso $h$, solución exacta opcional (o referencia numérica RK4 de paso fino cuando no existe solución cerrada), activar o desactivar canales y campo de pendientes, y exportar resultados en formato \texttt{CSV} y \texttt{PNG}. Incluye un acceso directo al \textit{Modo Informe} ($t_1 = 1$) para validar el problema del router de red.
+    \item \textbf{Estación 02 — Paso a Paso y Algoritmo:} presenta un zoom geométrico sobre el intervalo $[x_n, x_{n+1}]$ mostrando las cuatro pendientes ($k_1, k_2, k_3, k_4$) y su promedio ponderado $\phi$, junto con la sustitución numérica exacta y el código fuente resaltado línea a línea en pseudocódigo, TypeScript y Python.
+    \item \textbf{Estación 03 — Problemas Reales:} integra cinco modelos aplicados (cola de paquetes en un router de red, enfriamiento térmico de un procesador, crecimiento logístico de usuarios activos, circuito RC con entrada sinusoidal y una EDO no lineal sin solución analítica cerrada).
+    \item \textbf{Estación 04 — Ventaja frente al Curso:} contrasta Runge-Kutta frente a los siete métodos previos de la asignatura (interpolación de Newton, Gauss/Gauss-Jordan/LU, regresión por mínimos cuadrados, Newton-Raphson/Secante, métodos de dos puntos, diferenciación numérica e integración numérica) y demuestra experimentalmente que RK4 generaliza la regla de Simpson 1/3 cuando $f(x, y)$ no depende de $y$.
+\end{enumerate}
+
+\subsection{Evidencias del funcionamiento del simulador}
+
+En las Figuras~\ref{fig:inicio}, \ref{fig:resultados} y~\ref{fig:grafica} se muestran las evidencias de ejecución del simulador resolviendo el problema de la cola de paquetes en un router ($\frac{dQ}{dt} = 100 - 0.4Q$, $Q(0) = 50$, $h = 1$).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{capturas/inicio.png}
+    \caption{Interfaz principal del simulador con el problema del router cargado.}
+    \label{fig:inicio}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{capturas/resultados.png}
+    \caption{Desglose paso a paso de las pendientes $k_1, k_2, k_3, k_4$ y resultados numéricos.}
+    \label{fig:resultados}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{capturas/grafica.png}
+    \caption{Comparación gráfica de las soluciones aproximadas (Euler, RK2 y RK4) frente a la solución exacta.}
+    \label{fig:grafica}
+\end{figure}
+
+\subsection{Repositorio del proyecto en GitHub}
+
+El código fuente completo, las pruebas unitarias automatizadas y los recursos del simulador se encuentran disponibles en el siguiente repositorio público:
+
+\begin{center}
+    \url{https://github.com/Julissa-osg/SIMULADOR_RUNGE_KUTTA}
+\end{center}
+
+\section{Conclusiones}
+
+\begin{enumerate}
+    \item \textbf{Alta precisión con bajo costo relativo:} El método de Runge-Kutta de cuarto orden (RK4) alcanza un error global de orden $O(h^4)$ evaluando únicamente cuatro pendientes por intervalo. En el problema del router de red ($h = 1$, $t_1 = 1$), Euler obtuvo un error absoluto de $14.064009$ y RK2 de $1.935991$, mientras que RK4 redujo el error a $0.015991$ respecto al valor exacto $115.935991$.
+    \item \textbf{Independencia de derivadas analíticas:} A diferencia de los desarrollos de Taylor de orden superior, Runge-Kutta no requiere calcular derivadas parciales simbólicas de $f(x, y)$, lo que permite construir simuladores generales aplicables a cualquier ecuación diferencial ordinaria ingresada por el usuario.
+    \item \textbf{Importancia del tamaño de paso y estabilidad:} El análisis de convergencia logarítmica confirma experimentalmente las pendientes teóricas $O(h)$, $O(h^2)$ y $O(h^4)$, evidenciando además que un tamaño de paso $h$ excesivo compromete la estabilidad numérica de los métodos explícitos.
+    \item \textbf{Ventaja integradora frente a los demás métodos del curso:} Mientras los métodos algebraicos y discretos previos (interpolación, sistemas lineales, regresión, búsqueda de raíces, diferenciación e integración numérica) resuelven problemas estáticos o de una sola variable independiente, Runge-Kutta permite simular la evolución temporal continua de sistemas dinámicos reales en redes, hardware, software y electrónica, incluso cuando no existe solución analítica cerrada.
+\end{enumerate}
