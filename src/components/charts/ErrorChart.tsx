@@ -5,6 +5,7 @@ import { computeNiceTicks, formatTick, padBounds } from './chartUtils';
 interface ErrorChartProps {
   result: SimulationResult;
   indepVar: string;
+  visibleStep?: number;
   svgRef?: React.RefObject<SVGSVGElement | null>;
 }
 
@@ -12,10 +13,19 @@ const WIDTH = 880;
 const HEIGHT = 430;
 const PAD = { top: 34, right: 26, bottom: 44, left: 72 };
 
-export const ErrorChart: React.FC<ErrorChartProps> = ({ result, indepVar, svgRef }) => {
+export const ErrorChart: React.FC<ErrorChartProps> = ({
+  result,
+  indepVar,
+  visibleStep,
+  svgRef,
+}) => {
   const [logScale, setLogScale] = useState(true);
 
   const nonZeroRows = useMemo(() => result.rows.slice(1), [result.rows]);
+  const visibleNonZero = useMemo(() => {
+    if (visibleStep === undefined) return nonZeroRows;
+    return nonZeroRows.slice(0, Math.max(0, visibleStep));
+  }, [nonZeroRows, visibleStep]);
 
   const mapErr = (v: number) => {
     if (!Number.isFinite(v)) return NaN;
@@ -23,6 +33,7 @@ export const ErrorChart: React.FC<ErrorChartProps> = ({ result, indepVar, svgRef
     return Math.log10(Math.max(1e-12, v));
   };
 
+  // Bounds fijos sobre toda la simulación
   const bounds = useMemo(() => {
     const xs = nonZeroRows.map((r) => r.x);
     const ys: number[] = [];
@@ -43,9 +54,9 @@ export const ErrorChart: React.FC<ErrorChartProps> = ({ result, indepVar, svgRef
   const xTicks = useMemo(() => computeNiceTicks(bounds.xMin, bounds.xMax, 8), [bounds]);
   const yTicks = useMemo(() => computeNiceTicks(bounds.yMin, bounds.yMax, 6), [bounds]);
 
-  const buildPath = (selector: (r: (typeof nonZeroRows)[number]) => number) => {
+  const buildPath = (selector: (r: (typeof visibleNonZero)[number]) => number) => {
     let d = '';
-    for (const r of nonZeroRows) {
+    for (const r of visibleNonZero) {
       const val = mapErr(selector(r));
       if (!Number.isFinite(val)) continue;
       const px = toPxX(r.x).toFixed(2);
@@ -55,11 +66,13 @@ export const ErrorChart: React.FC<ErrorChartProps> = ({ result, indepVar, svgRef
     return d;
   };
 
+  const front = visibleNonZero[visibleNonZero.length - 1];
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px', borderBottom: '1px solid #161d26', background: '#0a0e13' }}>
         <span className="mono" style={{ fontSize: 11, color: '#9aa6b5' }}>
-          ERROR ABSOLUTO POR ITERACIÓN |{result.hasClosedExact ? 'EXACTA' : 'REF'} - APROX|
+          ERROR ABSOLUTO |{result.hasClosedExact ? 'EXACTA' : 'REF'} - APROX|
         </span>
         <div className="btn-row">
           <button
@@ -67,14 +80,14 @@ export const ErrorChart: React.FC<ErrorChartProps> = ({ result, indepVar, svgRef
             className={`btn btn-sm ${logScale ? 'btn-active' : ''}`}
             onClick={() => setLogScale(true)}
           >
-            Escala Log10
+            Log10
           </button>
           <button
             type="button"
             className={`btn btn-sm ${!logScale ? 'btn-active' : ''}`}
             onClick={() => setLogScale(false)}
           >
-            Escala Lineal
+            Lineal
           </button>
         </div>
       </div>
@@ -102,9 +115,21 @@ export const ErrorChart: React.FC<ErrorChartProps> = ({ result, indepVar, svgRef
 
         <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill="none" stroke="#27313e" />
 
-        <path d={buildPath((r) => r.errEuler)} fill="none" stroke="#ff6b6b" strokeWidth={2} />
-        <path d={buildPath((r) => r.errRK2)} fill="none" stroke="#f5b041" strokeWidth={2} />
-        <path d={buildPath((r) => r.errRK4)} fill="none" stroke="#38e8b0" strokeWidth={2.4} />
+        {visibleNonZero.length > 0 && (
+          <>
+            <path d={buildPath((r) => r.errEuler)} fill="none" stroke="#ff6b6b" strokeWidth={2} />
+            <path d={buildPath((r) => r.errRK2)} fill="none" stroke="#f5b041" strokeWidth={2} />
+            <path d={buildPath((r) => r.errRK4)} fill="none" stroke="#38e8b0" strokeWidth={2.4} />
+          </>
+        )}
+
+        {front && (
+          <g>
+            <circle cx={toPxX(front.x)} cy={toPxY(mapErr(front.errEuler))} r={4} fill="#ff6b6b" />
+            <circle cx={toPxX(front.x)} cy={toPxY(mapErr(front.errRK2))} r={4} fill="#f5b041" />
+            <circle cx={toPxX(front.x)} cy={toPxY(mapErr(front.errRK4))} r={4.5} fill="#38e8b0" />
+          </g>
+        )}
 
         <g transform={`translate(${PAD.left + 8}, 18)`} fontFamily="IBM Plex Mono, monospace" fontSize="10.5">
           <text x={0} y={0} fill="#ff6b6b">ERROR EULER</text>
@@ -113,7 +138,7 @@ export const ErrorChart: React.FC<ErrorChartProps> = ({ result, indepVar, svgRef
         </g>
 
         <text x={PAD.left + plotW / 2} y={HEIGHT - 8} fill="#9aa6b5" fontSize="11" fontFamily="IBM Plex Mono, monospace" textAnchor="middle">
-          {indepVar} ({logScale ? 'Eje Y en log₁₀(Error)' : 'Eje Y lineal'})
+          {indepVar} ({logScale ? 'log₁₀(Error)' : 'Error lineal'})
         </text>
       </svg>
     </div>

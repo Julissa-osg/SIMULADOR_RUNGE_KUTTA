@@ -21,9 +21,9 @@ export const CourseAdvantageStation: React.FC = () => {
       {/* Bloque A: Matriz interactiva de los 8 temas de la pizarra */}
       <div className="panel">
         <div className="panel-header">
-          <span className="panel-title">04 // VENTAJA DE RUNGE-KUTTA FRENTE A LOS 8 TEMAS DEL CURSO</span>
+          <span className="panel-title">VENTAJA FRENTE A LOS 8 TEMAS DEL CURSO</span>
           <span className="mono" style={{ fontSize: 11, color: '#9aa6b5' }}>
-            Basado en el sílabo de pizarra (Temas 01–08)
+            Temas 01–08
           </span>
         </div>
         <div className="panel-body">

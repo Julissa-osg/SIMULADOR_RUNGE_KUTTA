@@ -81,26 +81,18 @@ pre,
 
 .brand-block {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 10px 0;
+  align-items: center;
+  padding: 10px 16px 10px 0;
   border-right: 1px solid var(--border-tech);
-  padding-right: 16px;
-}
-
-.brand-code {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--trace-rk4);
 }
 
 .brand-title {
-  font-size: 14.5px;
+  font-family: var(--font-mono);
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--text-primary);
+  letter-spacing: 0.04em;
+  color: var(--trace-rk4);
+  white-space: nowrap;
 }
 
 .station-nav {
@@ -412,6 +404,52 @@ pre,
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+}
+
+/* Barra de Reproducción Paso a Paso */
+.playback-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-tech);
+  background-color: #090d12;
+}
+
+.playback-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.playback-scrubber {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 210px;
+  max-width: 360px;
+}
+
+.playback-scrubber input[type='range'] {
+  flex: 1;
+}
+
+.live-step-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--border-tech);
+  background-color: #0b1016;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
 }
 
 /* Tarjetas de Telemetría (Cuadro 3) */

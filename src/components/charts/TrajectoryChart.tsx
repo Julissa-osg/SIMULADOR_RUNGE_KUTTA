@@ -15,6 +15,7 @@ interface TrajectoryChartProps {
   indepVar: string;
   depVar: string;
   channels: ChannelVisibility;
+  visibleStep: number;
   selectedStepIndex: number;
   onSelectStep: (stepIndex: number) => void;
   svgRef?: React.RefObject<SVGSVGElement | null>;
@@ -29,12 +30,20 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
   indepVar,
   depVar,
   channels,
+  visibleStep,
   selectedStepIndex,
   onSelectStep,
   svgRef,
 }) => {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
+  const clampedStep = Math.min(Math.max(0, visibleStep), Math.max(0, result.rows.length - 1));
+  const visibleRows = useMemo(
+    () => result.rows.slice(0, clampedStep + 1),
+    [result.rows, clampedStep]
+  );
+
+  // Bounds fijos sobre todo el rango para que los ejes no salten al animar
   const bounds = useMemo(() => {
     const xs: number[] = [];
     const ys: number[] = [];
@@ -80,7 +89,6 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
         const y = bounds.yMin + (dyWorld * j) / rows;
         const slope = result.evaluateF(x, y);
         if (!Number.isFinite(slope)) continue;
-        // Convertir pendiente del mundo real a ángulo en pantalla
         const slopePx = (-slope * plotH) / dyWorld / (plotW / dxWorld);
         const angle = Math.atan(slopePx);
         const cx = toPxX(x);
@@ -105,26 +113,36 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
     return d;
   };
 
-  const exactPath = makePath(result.denseReference);
-  const eulerPath = makePath(result.rows.map((r) => ({ x: r.x, y: r.euler })));
-  const rk2Path = makePath(result.rows.map((r) => ({ x: r.x, y: r.rk2 })));
-  const rk4Path = makePath(result.rows.map((r) => ({ x: r.x, y: r.rk4 })));
+  const frontRow = visibleRows[visibleRows.length - 1] ?? result.rows[0];
+  const exactFullPath = makePath(result.denseReference);
+  const exactVisiblePath = makePath(
+    frontRow
+      ? result.denseReference.filter((p) => p.x <= frontRow.x + 1e-9)
+      : []
+  );
+
+  const eulerPath = makePath(visibleRows.map((r) => ({ x: r.x, y: r.euler })));
+  const rk2Path = makePath(visibleRows.map((r) => ({ x: r.x, y: r.rk2 })));
+  const rk4Path = makePath(visibleRows.map((r) => ({ x: r.x, y: r.rk4 })));
+
+  const currentCalculatedStep =
+    clampedStep > 0 && result.steps[clampedStep - 1] ? result.steps[clampedStep - 1] : null;
 
   const activeRow =
-    hoverIdx !== null
-      ? result.rows[hoverIdx]
-      : result.rows[Math.min(selectedStepIndex + 1, result.rows.length - 1)] ?? result.rows[0];
+    hoverIdx !== null && visibleRows[hoverIdx]
+      ? visibleRows[hoverIdx]
+      : frontRow;
 
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!result.rows.length) return;
+    if (!visibleRows.length) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const svgX = ((e.clientX - rect.left) / rect.width) * WIDTH;
     const xVal = bounds.xMin + ((svgX - PAD.left) / plotW) * (bounds.xMax - bounds.xMin);
 
     let bestIdx = 0;
     let bestDist = Infinity;
-    for (let i = 0; i < result.rows.length; i++) {
-      const d = Math.abs(result.rows[i].x - xVal);
+    for (let i = 0; i < visibleRows.length; i++) {
+      const d = Math.abs(visibleRows[i].x - xVal);
       if (d < bestDist) {
         bestDist = d;
         bestIdx = i;
@@ -201,32 +219,85 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
         </g>
       )}
 
-      {/* Trazos de canales */}
+      {/* Curva exacta/referencia: guía de fondo + tramo recorrido */}
       {channels.exact && (
-        <path
-          d={exactPath}
-          fill="none"
-          stroke="#f1f5f9"
-          strokeWidth={1.6}
-          strokeDasharray={result.hasClosedExact ? '5 4' : '2 3'}
-          opacity={0.9}
-        />
+        <>
+          <path
+            d={exactFullPath}
+            fill="none"
+            stroke="#f1f5f9"
+            strokeWidth={1.2}
+            strokeDasharray={result.hasClosedExact ? '5 4' : '2 3'}
+            opacity={0.28}
+          />
+          {exactVisiblePath && (
+            <path
+              d={exactVisiblePath}
+              fill="none"
+              stroke="#f1f5f9"
+              strokeWidth={1.7}
+              strokeDasharray={result.hasClosedExact ? '5 4' : '2 3'}
+              opacity={0.92}
+            />
+          )}
+        </>
       )}
-      {channels.euler && (
+
+      {/* Trazos progresivos de Euler, RK2 y RK4 */}
+      {channels.euler && visibleRows.length > 1 && (
         <path d={eulerPath} fill="none" stroke="#ff6b6b" strokeWidth={2} opacity={0.95} />
       )}
-      {channels.rk2 && (
+      {channels.rk2 && visibleRows.length > 1 && (
         <path d={rk2Path} fill="none" stroke="#f5b041" strokeWidth={2} opacity={0.95} />
       )}
-      {channels.rk4 && (
+      {channels.rk4 && visibleRows.length > 1 && (
         <path d={rk4Path} fill="none" stroke="#38e8b0" strokeWidth={2.4} />
       )}
 
-      {/* Nodos clicables */}
+      {/* Puntos intermedios k1..k4 del paso recién calculado */}
+      {channels.rk4 && currentCalculatedStep && (
+        <g opacity={0.9}>
+          <circle
+            cx={toPxX(currentCalculatedStep.rk4.xMid)}
+            cy={toPxY(currentCalculatedStep.rk4.yMid1)}
+            r={2.8}
+            fill="#f5b041"
+          />
+          <circle
+            cx={toPxX(currentCalculatedStep.rk4.xMid)}
+            cy={toPxY(currentCalculatedStep.rk4.yMid2)}
+            r={2.8}
+            fill="#60a5fa"
+          />
+          <circle
+            cx={toPxX(currentCalculatedStep.rk4.xEnd)}
+            cy={toPxY(currentCalculatedStep.rk4.yEnd)}
+            r={2.8}
+            fill="#c084fc"
+          />
+        </g>
+      )}
+
+      {/* Línea vertical de barrido en el frente actual */}
+      {frontRow && (
+        <line
+          x1={toPxX(frontRow.x)}
+          y1={PAD.top}
+          x2={toPxX(frontRow.x)}
+          y2={PAD.top + plotH}
+          stroke="#38e8b0"
+          strokeWidth={1}
+          strokeDasharray="3 3"
+          opacity={0.45}
+        />
+      )}
+
+      {/* Nodos clicables visibles */}
       {showMarkers &&
-        result.rows.map((r, i) => {
+        visibleRows.map((r, i) => {
           const px = toPxX(r.x);
           const isSelectedStepEnd = i === selectedStepIndex + 1;
+          const isFront = i === visibleRows.length - 1;
           return (
             <g
               key={r.n}
@@ -235,29 +306,17 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
                 if (i > 0) onSelectStep(i - 1);
               }}
             >
-              {isSelectedStepEnd && (
-                <line
-                  x1={px}
-                  y1={PAD.top}
-                  x2={px}
-                  y2={PAD.top + plotH}
-                  stroke="#38e8b0"
-                  strokeWidth={1}
-                  strokeDasharray="2 2"
-                  opacity={0.45}
-                />
-              )}
               {channels.euler && Number.isFinite(r.euler) && (
-                <circle cx={px} cy={toPxY(r.euler)} r={3.2} fill="#ff6b6b" />
+                <circle cx={px} cy={toPxY(r.euler)} r={isFront ? 4.2 : 3} fill="#ff6b6b" />
               )}
               {channels.rk2 && Number.isFinite(r.rk2) && (
-                <circle cx={px} cy={toPxY(r.rk2)} r={3.2} fill="#f5b041" />
+                <circle cx={px} cy={toPxY(r.rk2)} r={isFront ? 4.2 : 3} fill="#f5b041" />
               )}
               {channels.rk4 && Number.isFinite(r.rk4) && (
                 <circle
                   cx={px}
                   cy={toPxY(r.rk4)}
-                  r={isSelectedStepEnd ? 5 : 3.6}
+                  r={isFront || isSelectedStepEnd ? 5 : 3.5}
                   fill="#38e8b0"
                   stroke="#080b0e"
                   strokeWidth={1}
@@ -266,6 +325,18 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
             </g>
           );
         })}
+
+      {/* Anillo de foco en el nodo frontal RK4 cuando hay muchos pasos */}
+      {!showMarkers && frontRow && channels.rk4 && Number.isFinite(frontRow.rk4) && (
+        <circle
+          cx={toPxX(frontRow.x)}
+          cy={toPxY(frontRow.rk4)}
+          r={5}
+          fill="#38e8b0"
+          stroke="#080b0e"
+          strokeWidth={1.2}
+        />
+      )}
 
       {/* Crosshair al pasar el puntero */}
       {hoverIdx !== null && activeRow && (
@@ -288,7 +359,7 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
         fontFamily="IBM Plex Mono, monospace"
         textAnchor="middle"
       >
-        Variable independiente ({indepVar})
+        {indepVar}
       </text>
       <text
         x={16}
@@ -302,23 +373,23 @@ export const TrajectoryChart: React.FC<TrajectoryChartProps> = ({
         {depVar}({indepVar})
       </text>
 
-      {/* Leyenda integrada en el canvas SVG (aparece en PNG exportado) */}
+      {/* Leyenda */}
       <g transform={`translate(${PAD.left + 8}, 16)`} fontFamily="IBM Plex Mono, monospace" fontSize="10.5">
         <text x={0} y={0} fill="#9aa6b5">
-          {result.hasClosedExact ? 'EXACTA (---)' : 'REF RK4 FINO (···)'}
+          {result.hasClosedExact ? 'EXACTA (---)' : 'REF RK4 (···)'}
         </text>
-        <text x={155} y={0} fill="#38e8b0">
-          RK4 (O(h⁴))
+        <text x={140} y={0} fill="#38e8b0">
+          RK4
         </text>
-        <text x={255} y={0} fill="#f5b041">
-          RK2 PUNTO MEDIO
+        <text x={200} y={0} fill="#f5b041">
+          RK2
         </text>
-        <text x={385} y={0} fill="#ff6b6b">
-          EULER (O(h))
+        <text x={260} y={0} fill="#ff6b6b">
+          EULER
         </text>
       </g>
 
-      {/* HUD de lectura en esquina superior derecha */}
+      {/* HUD de lectura */}
       {activeRow && (
         <g transform={`translate(${WIDTH - 246}, ${PAD.top + 8})`} fontFamily="IBM Plex Mono, monospace" fontSize="10.5">
           <rect x={0} y={0} width={212} height={74} fill="#0c1016" stroke="#26303d" rx={2} opacity={0.93} />

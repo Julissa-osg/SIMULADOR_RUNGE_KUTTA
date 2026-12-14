@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { runConvergenceAnalysis } from '../../core/convergence';
 import { exportSvgToPng, exportTableToCsv } from '../../core/exportUtils';
 import { OdeConfig, SimulationResult } from '../../core/odeSolvers';
@@ -8,12 +8,21 @@ import { ErrorChart } from '../charts/ErrorChart';
 import { ChannelVisibility, TrajectoryChart } from '../charts/TrajectoryChart';
 
 type ScopeTab = 'trajectories' | 'error' | 'convergence';
+type PlaybackSpeed = 0.5 | 1 | 2 | 4;
+
+const SPEED_MS: Record<PlaybackSpeed, number> = {
+  0.5: 1100,
+  1: 600,
+  2: 280,
+  4: 110,
+};
 
 interface SimulatorStationProps {
   config: OdeConfig;
   result: SimulationResult;
   selectedStepIndex: number;
-  onChangeConfig: (next: OdeConfig) => void;
+  autoPlayNonce: number;
+  onApplyConfig: (next: OdeConfig, triggerAutoPlay?: boolean) => void;
   onSelectPreset: (preset: ProblemPreset, xfOverride?: number) => void;
   onSelectStep: (stepIndex: number) => void;
   onGoToStepByStep: (stepIndex: number) => void;
@@ -23,12 +32,14 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
   config,
   result,
   selectedStepIndex,
-  onChangeConfig,
+  autoPlayNonce,
+  onApplyConfig,
   onSelectPreset,
   onSelectStep,
   onGoToStepByStep,
 }) => {
   const [scopeTab, setScopeTab] = useState<ScopeTab>('trajectories');
+  const [draft, setDraft] = useState<OdeConfig>(config);
   const [channels, setChannels] = useState<ChannelVisibility>({
     exact: true,
     rk4: true,
@@ -37,9 +48,59 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
     slopeField: true,
   });
 
+  const maxStep = result.valid ? Math.max(0, result.rows.length - 1) : 0;
+  const [visibleStep, setVisibleStep] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [speed, setSpeed] = useState<PlaybackSpeed>(1);
+
   const trajectorySvgRef = useRef<SVGSVGElement | null>(null);
   const errorSvgRef = useRef<SVGSVGElement | null>(null);
   const convergenceSvgRef = useRef<SVGSVGElement | null>(null);
+
+  // Sincroniza el borrador cuando cambia el problema desde presets o Estación 03
+  useEffect(() => {
+    setDraft(config);
+  }, [config]);
+
+  // Reinicia y arranca reproducción paso a paso cuando se carga o envía un problema nuevo
+  useEffect(() => {
+    if (!result.valid || maxStep === 0) {
+      setVisibleStep(0);
+      setIsPlaying(false);
+      return;
+    }
+    setVisibleStep(0);
+    setIsPlaying(true);
+    if (scopeTab === 'convergence') {
+      setScopeTab('trajectories');
+    }
+  }, [autoPlayNonce]);
+
+  // Asegura que visibleStep nunca exceda maxStep si cambia h en vivo
+  useEffect(() => {
+    setVisibleStep((prev) => Math.min(prev, maxStep));
+  }, [maxStep]);
+
+  // Avance automático por intervalo
+  useEffect(() => {
+    if (!isPlaying || !result.valid || maxStep === 0) return;
+
+    const timer = window.setInterval(() => {
+      setVisibleStep((prev) => {
+        if (prev >= maxStep) {
+          setIsPlaying(false);
+          return maxStep;
+        }
+        const next = prev + 1;
+        if (next >= maxStep) {
+          setIsPlaying(false);
+        }
+        return next;
+      });
+    }, SPEED_MS[speed]);
+
+    return () => window.clearInterval(timer);
+  }, [isPlaying, speed, maxStep, result.valid]);
 
   const convergence = useMemo(() => {
     if (scopeTab !== 'convergence' || !result.valid) return null;
@@ -62,25 +123,68 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
     exportSvgToPng(ref, `grafica-${scopeTab}-${config.id}.png`);
   };
 
+  const handleSubmitProblem = (e: React.FormEvent) => {
+    e.preventDefault();
+    onApplyConfig({ ...draft, id: draft.id || 'custom' }, true);
+  };
+
+  const handlePlayPauseResume = () => {
+    if (!result.valid || maxStep === 0) return;
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    if (visibleStep >= maxStep) {
+      setVisibleStep(0);
+    }
+    setIsPlaying(true);
+  };
+
+  const handleReset = () => {
+    setIsPlaying(false);
+    setVisibleStep(0);
+  };
+
+  const handleStepDelta = (delta: number) => {
+    setIsPlaying(false);
+    setVisibleStep((prev) => Math.min(maxStep, Math.max(0, prev + delta)));
+  };
+
+  const handleShowAll = () => {
+    setIsPlaying(false);
+    setVisibleStep(maxStep);
+  };
+
   const hasInstability =
     result.valid &&
     (result.summary.euler.unstable || result.summary.rk2.unstable || result.summary.rk4.unstable);
 
+  const clampedVisible = Math.min(visibleStep, maxStep);
+  const currentRow = result.valid ? result.rows[clampedVisible] : undefined;
+  const activeCalculatedStep =
+    result.valid && clampedVisible > 0 ? result.steps[clampedVisible - 1] : undefined;
+  const visibleRows = result.valid ? result.rows.slice(0, clampedVisible + 1) : [];
+
+  const mainPlayLabel = isPlaying
+    ? 'Pausar'
+    : clampedVisible > 0 && clampedVisible < maxStep
+      ? 'Reanudar'
+      : 'Iniciar';
+
   return (
     <div className="sim-grid">
-      {/* Panel izquierdo de control */}
+      {/* Panel izquierdo de parámetros */}
       <aside className="panel">
         <div className="panel-header">
-          <span className="panel-title">01 // CONFIGURACIÓN DEL PVI</span>
+          <span className="panel-title">PARÁMETROS</span>
           <span className="mono" style={{ fontSize: 11, color: '#657282' }}>
-            {config.indepVar}, {config.depVar}
+            {draft.indepVar}, {draft.depVar}
           </span>
         </div>
         <div className="panel-body">
           <div className="field-group">
             <label className="field-label">
-              <span>Problema / Preset</span>
-              <span className="field-hint">5 casos reales</span>
+              <span>Caso</span>
             </label>
             <select
               className="tech-select"
@@ -107,7 +211,7 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               }`}
               onClick={() => onSelectPreset(PROBLEM_PRESETS[0], 1)}
             >
-              Modo Informe (t₁ = 1)
+              Informe (t₁=1)
             </button>
             <button
               type="button"
@@ -116,105 +220,113 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               }`}
               onClick={() => onSelectPreset(PROBLEM_PRESETS[0], 10)}
             >
-              Router t ∈ [0, 10]
+              Router [0, 10]
             </button>
           </div>
 
-          <div className="field-group">
-            <label className="field-label">
-              <span>d{config.depVar}/d{config.indepVar} = f({config.indepVar}, {config.depVar})</span>
-              <span className="field-hint">sin, cos, exp, ^</span>
-            </label>
-            <input
-              type="text"
-              className={`tech-input ${!result.valid && result.error?.startsWith('Ecuación') ? 'error' : ''}`}
-              value={config.equationExpr}
-              onChange={(e) =>
-                onChangeConfig({ ...config, id: 'custom', equationExpr: e.target.value })
-              }
-              placeholder="Ej: 100 - 0.4*Q"
-            />
-          </div>
+          <form onSubmit={handleSubmitProblem}>
+            <div className="field-group">
+              <label className="field-label">
+                <span>d{draft.depVar}/d{draft.indepVar} = f({draft.indepVar}, {draft.depVar})</span>
+              </label>
+              <input
+                type="text"
+                className={`tech-input ${!result.valid && result.error?.startsWith('Ecuación') ? 'error' : ''}`}
+                value={draft.equationExpr}
+                onChange={(e) =>
+                  setDraft({ ...draft, id: 'custom', equationExpr: e.target.value })
+                }
+                placeholder="Ej: 100 - 0.4*Q"
+              />
+            </div>
+
+            <div className="field-group">
+              <label className="field-label">
+                <span>Exacta (opcional)</span>
+              </label>
+              <input
+                type="text"
+                className={`tech-input ${!result.valid && result.error?.startsWith('Solución') ? 'error' : ''}`}
+                value={draft.exactExpr}
+                onChange={(e) =>
+                  setDraft({ ...draft, id: 'custom', exactExpr: e.target.value })
+                }
+                placeholder="Vacío = ref. numérica"
+              />
+            </div>
+
+            <div className="grid-2col">
+              <div className="field-group">
+                <label className="field-label">
+                  <span>{draft.indepVar}₀</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  className="tech-input"
+                  value={draft.x0}
+                  onChange={(e) =>
+                    setDraft({ ...draft, x0: Number(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="field-group">
+                <label className="field-label">
+                  <span>{draft.depVar}₀</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  className="tech-input"
+                  value={draft.y0}
+                  onChange={(e) =>
+                    setDraft({ ...draft, y0: Number(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="field-group">
+                <label className="field-label">
+                  <span>Paso h</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  min="0.001"
+                  className="tech-input"
+                  value={draft.h}
+                  onChange={(e) =>
+                    setDraft({ ...draft, h: Number(e.target.value) })
+                  }
+                />
+              </div>
+              <div className="field-group">
+                <label className="field-label">
+                  <span>{draft.indepVar}_final</span>
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  className="tech-input"
+                  value={draft.xf}
+                  onChange={(e) =>
+                    setDraft({ ...draft, xf: Number(e.target.value) })
+                  }
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ width: '100%', marginBottom: 12, padding: '8px 12px' }}
+            >
+              Simular Problema
+            </button>
+          </form>
 
           <div className="field-group">
             <label className="field-label">
-              <span>Solución Exacta (Opcional)</span>
-              <span className="field-hint">vacío = ref RK4 fina</span>
-            </label>
-            <input
-              type="text"
-              className={`tech-input ${!result.valid && result.error?.startsWith('Solución') ? 'error' : ''}`}
-              value={config.exactExpr}
-              onChange={(e) =>
-                onChangeConfig({ ...config, id: 'custom', exactExpr: e.target.value })
-              }
-              placeholder="Ej: 250 - 200*exp(-0.4*t)"
-            />
-          </div>
-
-          <div className="grid-2col">
-            <div className="field-group">
-              <label className="field-label">
-                <span>{config.indepVar}₀ inicial</span>
-              </label>
-              <input
-                type="number"
-                step="any"
-                className="tech-input"
-                value={config.x0}
-                onChange={(e) =>
-                  onChangeConfig({ ...config, x0: Number(e.target.value) })
-                }
-              />
-            </div>
-            <div className="field-group">
-              <label className="field-label">
-                <span>{config.depVar}₀ inicial</span>
-              </label>
-              <input
-                type="number"
-                step="any"
-                className="tech-input"
-                value={config.y0}
-                onChange={(e) =>
-                  onChangeConfig({ ...config, y0: Number(e.target.value) })
-                }
-              />
-            </div>
-            <div className="field-group">
-              <label className="field-label">
-                <span>Paso h</span>
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0.001"
-                className="tech-input"
-                value={config.h}
-                onChange={(e) =>
-                  onChangeConfig({ ...config, h: Number(e.target.value) })
-                }
-              />
-            </div>
-            <div className="field-group">
-              <label className="field-label">
-                <span>{config.indepVar}_final</span>
-              </label>
-              <input
-                type="number"
-                step="any"
-                className="tech-input"
-                value={config.xf}
-                onChange={(e) =>
-                  onChangeConfig({ ...config, xf: Number(e.target.value) })
-                }
-              />
-            </div>
-          </div>
-
-          <div className="field-group">
-            <label className="field-label">
-              <span>Ajuste fino de h (sensibilidad)</span>
+              <span>Ajuste rápido h</span>
               <span className="mono">{config.h.toFixed(2)}</span>
             </label>
             <input
@@ -223,15 +335,16 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               max={Math.max(1, Number(((config.xf - config.x0) / 2).toFixed(2)))}
               step={0.05}
               value={Math.min(Math.max(0.05, config.h), Math.max(1, (config.xf - config.x0) / 2))}
-              onChange={(e) =>
-                onChangeConfig({ ...config, h: Number(e.target.value) })
-              }
+              onChange={(e) => {
+                const nextH = Number(e.target.value);
+                onApplyConfig({ ...config, h: nextH }, false);
+              }}
             />
           </div>
 
           <div className="field-group">
             <label className="field-label">
-              <span>Canales del Osciloscopio</span>
+              <span>Canales</span>
             </label>
             <div className="channel-list">
               <button
@@ -285,7 +398,7 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               style={{ marginTop: 6 }}
               onClick={() => toggleChannel('slopeField')}
             >
-              <span>Campo de pendientes f({config.indepVar}, {config.depVar})</span>
+              <span>Campo de pendientes</span>
               <span>{channels.slopeField ? 'ON' : 'OFF'}</span>
             </button>
           </div>
@@ -293,11 +406,11 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
           <div className="btn-row" style={{ paddingTop: 6, borderTop: '1px solid #232a34' }}>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn"
               disabled={!result.valid}
               onClick={() => exportTableToCsv(result, config)}
             >
-              Exportar CSV
+              CSV
             </button>
             <button
               type="button"
@@ -305,27 +418,21 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               disabled={!result.valid}
               onClick={handleExportPng}
             >
-              Exportar PNG
+              PNG
             </button>
           </div>
         </div>
       </aside>
 
-      {/* Panel derecho: Osciloscopio + Telemetría + Tabla */}
+      {/* Panel derecho: Osciloscopio + Reproducción + Telemetría + Tabla */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         {!result.valid && (
-          <div className="alert-banner">ERROR DE ENTRADA // {result.error}</div>
-        )}
-
-        {result.valid && !result.hasClosedExact && (
-          <div className="info-banner">
-            NOTA METODOLÓGICA // Esta EDO no tiene solución analítica cerrada ingresada. La línea punteada usa una referencia RK4 de paso fino (h/40).
-          </div>
+          <div className="alert-banner">ERROR // {result.error}</div>
         )}
 
         {hasInstability && (
           <div className="alert-banner">
-            ADVERTENCIA DE ESTABILIDAD (SEC. 3.5) // El tamaño de paso h = {config.h} provoca divergencia o inestabilidad numérica en al menos un método.
+            INESTABILIDAD // Paso h = {config.h} provoca divergencia numérica.
           </div>
         )}
 
@@ -344,22 +451,98 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
                 className={`btn btn-sm ${scopeTab === 'error' ? 'btn-active' : ''}`}
                 onClick={() => setScopeTab('error')}
               >
-                02 Error por Paso
+                02 Error
               </button>
               <button
                 type="button"
                 className={`btn btn-sm ${scopeTab === 'convergence' ? 'btn-active' : ''}`}
                 onClick={() => setScopeTab('convergence')}
               >
-                03 Convergencia O(hᵖ)
+                03 Convergencia
               </button>
             </div>
             <span className="mono" style={{ fontSize: 11, color: '#7c8a9b' }}>
-              {result.valid
-                ? `N = ${result.summary.totalSteps} pasos | h = ${config.h} | clic en nodo para inspeccionar`
-                : 'Esperando expresión válida'}
+              {result.valid ? `N=${result.summary.totalSteps} | h=${config.h}` : 'Entrada inválida'}
             </span>
           </div>
+
+          {/* Barra de Reproducción en vivo */}
+          {result.valid && scopeTab !== 'convergence' && (
+            <div className="playback-bar">
+              <div className="playback-controls">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={handlePlayPauseResume}
+                  disabled={maxStep === 0}
+                >
+                  {mainPlayLabel}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleReset}
+                  disabled={clampedVisible === 0 && !isPlaying}
+                >
+                  Reiniciar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => handleStepDelta(-1)}
+                  disabled={clampedVisible <= 0}
+                >
+                  -1
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => handleStepDelta(1)}
+                  disabled={clampedVisible >= maxStep}
+                >
+                  +1
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleShowAll}
+                  disabled={clampedVisible >= maxStep}
+                >
+                  Todo
+                </button>
+              </div>
+
+              <div className="playback-scrubber">
+                <input
+                  type="range"
+                  min={0}
+                  max={maxStep}
+                  step={1}
+                  value={clampedVisible}
+                  onChange={(e) => {
+                    setIsPlaying(false);
+                    setVisibleStep(Number(e.target.value));
+                  }}
+                />
+                <span className="mono" style={{ fontSize: 11, color: '#38e8b0', minWidth: 82, textAlign: 'right' }}>
+                  Paso {clampedVisible}/{maxStep}
+                </span>
+              </div>
+
+              <div className="playback-controls">
+                {([0.5, 1, 2, 4] as PlaybackSpeed[]).map((sp) => (
+                  <button
+                    key={sp}
+                    type="button"
+                    className={`btn btn-sm ${speed === sp ? 'btn-active' : ''}`}
+                    onClick={() => setSpeed(sp)}
+                  >
+                    {sp}×
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {result.valid && scopeTab === 'trajectories' && (
             <TrajectoryChart
@@ -367,6 +550,7 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               indepVar={config.indepVar}
               depVar={config.depVar}
               channels={channels}
+              visibleStep={clampedVisible}
               selectedStepIndex={selectedStepIndex}
               onSelectStep={(idx) => onSelectStep(idx)}
               svgRef={trajectorySvgRef}
@@ -377,6 +561,7 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
             <ErrorChart
               result={result}
               indepVar={config.indepVar}
+              visibleStep={clampedVisible}
               svgRef={errorSvgRef}
             />
           )}
@@ -386,71 +571,92 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               <ConvergenceChart convergence={convergence} svgRef={convergenceSvgRef} />
               <div style={{ padding: '8px 12px', borderTop: '1px solid #1c2430', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }} className="mono">
                 <span style={{ fontSize: 11, color: '#9aa6b5' }}>
-                  Pendiente empírica Log-Log: Euler={convergence.orderEuler?.toFixed(2) ?? '—'} · RK2={convergence.orderRK2?.toFixed(2) ?? '—'} · RK4={convergence.orderRK4?.toFixed(2) ?? '—'}
-                </span>
-                <span style={{ fontSize: 11, color: '#38e8b0' }}>
-                  Reducir h a la mitad divide el error de RK4 por ≈ 16 (2⁴)
+                  Orden empírico: Euler={convergence.orderEuler?.toFixed(2) ?? '—'} · RK2={convergence.orderRK2?.toFixed(2) ?? '—'} · RK4={convergence.orderRK4?.toFixed(2) ?? '—'}
                 </span>
               </div>
             </div>
           )}
+
+          {/* Franja compacta del cálculo en vivo */}
+          {result.valid && scopeTab !== 'convergence' && (
+            <div className="live-step-strip">
+              {activeCalculatedStep ? (
+                <>
+                  <span>
+                    <strong style={{ color: '#e6edf3' }}>
+                      Paso {activeCalculatedStep.index}→{activeCalculatedStep.index + 1}
+                    </strong>{' '}
+                    | <span style={{ color: '#ff6b6b' }}>k₁={activeCalculatedStep.rk4.k1.toFixed(3)}</span>{' '}
+                    | <span style={{ color: '#f5b041' }}>k₂={activeCalculatedStep.rk4.k2.toFixed(3)}</span>{' '}
+                    | <span style={{ color: '#60a5fa' }}>k₃={activeCalculatedStep.rk4.k3.toFixed(3)}</span>{' '}
+                    | <span style={{ color: '#c084fc' }}>k₄={activeCalculatedStep.rk4.k4.toFixed(3)}</span>{' '}
+                    → <span style={{ color: '#38e8b0', fontWeight: 600 }}>RK4={activeCalculatedStep.rk4.yNext.toFixed(4)}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onGoToStepByStep(activeCalculatedStep.index)}
+                  >
+                    Detalle →
+                  </button>
+                </>
+              ) : (
+                <span>
+                  n=0 | {config.indepVar}₀={config.x0}, {config.depVar}₀={config.y0} — Listo para simular paso a paso
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Tarjetas de telemetría final (Cuadro 3 en vivo) */}
-        {result.valid && (
+        {/* Tarjetas de telemetría en el paso actual */}
+        {result.valid && currentRow && (
           <div className="telemetry-grid">
             <div className="telemetry-card exact">
               <div className="telemetry-label">
-                {result.hasClosedExact ? 'Exacta en ' : 'Ref. RK4 fina en '}
-                {config.indepVar}={config.xf}
+                {result.hasClosedExact ? 'Exacta' : 'Ref'} ({config.indepVar}={currentRow.x.toFixed(2)})
               </div>
-              <div className="telemetry-value">{result.summary.referenceFinal.toFixed(6)}</div>
-              <div className="telemetry-sub">{result.referenceLabel}</div>
+              <div className="telemetry-value">{currentRow.reference.toFixed(6)}</div>
+              <div className="telemetry-sub">Paso {currentRow.n}/{maxStep}</div>
             </div>
             <div className="telemetry-card rk4">
-              <div className="telemetry-label">RK4 (Orden 4)</div>
+              <div className="telemetry-label">RK4</div>
               <div className="telemetry-value" style={{ color: '#38e8b0' }}>
-                {result.summary.rk4.finalValue.toFixed(6)}
+                {currentRow.rk4.toFixed(6)}
               </div>
-              <div className="telemetry-sub">
-                Err: {result.summary.rk4.absError.toFixed(6)} ({result.summary.rk4.evaluations} evals)
-              </div>
+              <div className="telemetry-sub">Err: {currentRow.errRK4.toFixed(6)}</div>
             </div>
             <div className="telemetry-card rk2">
               <div className="telemetry-label">RK2 (Punto Medio)</div>
               <div className="telemetry-value" style={{ color: '#f5b041' }}>
-                {result.summary.rk2.finalValue.toFixed(6)}
+                {currentRow.rk2.toFixed(6)}
               </div>
-              <div className="telemetry-sub">
-                Err: {result.summary.rk2.absError.toFixed(6)} ({result.summary.rk2.evaluations} evals)
-              </div>
+              <div className="telemetry-sub">Err: {currentRow.errRK2.toFixed(6)}</div>
             </div>
             <div className="telemetry-card euler">
-              <div className="telemetry-label">Euler (Orden 1)</div>
+              <div className="telemetry-label">Euler</div>
               <div className="telemetry-value" style={{ color: '#ff6b6b' }}>
-                {result.summary.euler.finalValue.toFixed(6)}
+                {currentRow.euler.toFixed(6)}
               </div>
-              <div className="telemetry-sub">
-                Err: {result.summary.euler.absError.toFixed(6)} ({result.summary.euler.evaluations} evals)
-              </div>
+              <div className="telemetry-sub">Err: {currentRow.errEuler.toFixed(6)}</div>
             </div>
           </div>
         )}
 
-        {/* Tabla completa de iteraciones */}
+        {/* Tabla progresiva de pasos */}
         {result.valid && (
           <div className="panel">
             <div className="panel-header">
-              <span className="panel-title">TABLA COMPARATIVA DE ITERACIONES (CUADRO 3)</span>
+              <span className="panel-title">TABLA DE PASOS ({visibleRows.length}/{result.rows.length})</span>
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                onClick={() => onGoToStepByStep(selectedStepIndex)}
+                onClick={() => onGoToStepByStep(Math.max(0, clampedVisible - 1))}
               >
-                Inspeccionar paso n={selectedStepIndex} →
+                Ver Paso a Paso →
               </button>
             </div>
-            <div className="table-wrap" style={{ maxHeight: 300 }}>
+            <div className="table-wrap" style={{ maxHeight: 280 }}>
               <table className="tech-table">
                 <thead>
                   <tr>
@@ -459,24 +665,22 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
                     <th style={{ color: '#ff6b6b' }}>Euler</th>
                     <th style={{ color: '#f5b041' }}>RK2</th>
                     <th style={{ color: '#38e8b0' }}>RK4</th>
-                    <th>{result.hasClosedExact ? 'Exacta' : 'Ref Fina'}</th>
+                    <th>{result.hasClosedExact ? 'Exacta' : 'Ref'}</th>
                     <th>|Err Euler|</th>
                     <th>|Err RK2|</th>
                     <th>|Err RK4|</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {result.rows.map((r) => {
-                    const stepToInspect = Math.max(0, r.n - 1);
-                    const isSelected = r.n > 0 && stepToInspect === selectedStepIndex;
+                  {visibleRows.map((r) => {
+                    const isFront = r.n === clampedVisible;
                     return (
                       <tr
                         key={r.n}
-                        className={isSelected ? 'selected-row' : ''}
+                        className={isFront ? 'selected-row' : ''}
                         onClick={() => {
-                          if (r.n > 0) onSelectStep(stepToInspect);
+                          if (r.n > 0) onSelectStep(r.n - 1);
                         }}
-                        title={r.n > 0 ? 'Clic para seleccionar este paso' : 'Condición inicial'}
                       >
                         <td>{r.n}</td>
                         <td>{r.x.toFixed(4)}</td>

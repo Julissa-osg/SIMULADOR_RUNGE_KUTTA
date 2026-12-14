@@ -22,15 +22,10 @@ export const RealProblemsStation: React.FC<RealProblemsStationProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="panel">
         <div className="panel-header">
-          <span className="panel-title">03 // APLICACIONES REALES EN INGENIERÍA Y CIENCIAS</span>
+          <span className="panel-title">PROBLEMAS REALES (5 MODELOS)</span>
           <span className="mono" style={{ fontSize: 11, color: '#9aa6b5' }}>
-            5 modelos dinámicos listos para cargar en el osciloscopio
+            Selecciona un caso para simularlo paso a paso
           </span>
-        </div>
-        <div className="panel-body">
-          <p style={{ margin: 0, color: '#9aa6b5', fontSize: 13.5 }}>
-            Los problemas reales rara vez consisten en números estáticos: describen cómo cambia una cola de red, la temperatura de un procesador, el crecimiento de usuarios o el voltaje de un circuito. Selecciona cualquier caso para analizarlo con Euler, RK2 y RK4.
-          </p>
         </div>
       </div>
 

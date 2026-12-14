@@ -9,10 +9,10 @@ import { StepByStepStation } from './components/stations/StepByStepStation';
 type StationId = 'sim' | 'step' | 'real' | 'course';
 
 const STATIONS: { id: StationId; num: string; label: string }[] = [
-  { id: 'sim', num: '01', label: 'Simulador y Gráficas' },
-  { id: 'step', num: '02', label: 'Paso a Paso y Algoritmo' },
-  { id: 'real', num: '03', label: 'Problemas Reales' },
-  { id: 'course', num: '04', label: 'Ventaja frente al Curso' },
+  { id: 'sim', num: '01', label: 'Simulador' },
+  { id: 'step', num: '02', label: 'Paso a Paso' },
+  { id: 'real', num: '03', label: 'Casos' },
+  { id: 'course', num: '04', label: 'Curso' },
 ];
 
 export const App: React.FC = () => {
@@ -34,15 +34,26 @@ export const App: React.FC = () => {
   });
 
   const [selectedStepIndex, setSelectedStepIndex] = useState<number>(0);
+  const [simRunNonce, setSimRunNonce] = useState<number>(1);
 
   const result = useMemo(() => runSimulation(config), [config]);
 
-  const handleSelectPreset = (preset: ProblemPreset, xfOverride?: number) => {
-    setConfig({
-      ...preset.config,
-      xf: xfOverride !== undefined ? xfOverride : preset.config.xf,
-    });
+  const handleApplyConfig = (next: OdeConfig, triggerAutoPlay = true) => {
+    setConfig(next);
     setSelectedStepIndex(0);
+    if (triggerAutoPlay) {
+      setSimRunNonce((n) => n + 1);
+    }
+  };
+
+  const handleSelectPreset = (preset: ProblemPreset, xfOverride?: number) => {
+    handleApplyConfig(
+      {
+        ...preset.config,
+        xf: xfOverride !== undefined ? xfOverride : preset.config.xf,
+      },
+      true
+    );
   };
 
   const handleLoadFromRealStation = (preset: ProblemPreset, goToStepByStep = false) => {
@@ -54,8 +65,7 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand-block">
-          <span className="brand-code">UNA PUNO // MÉTODOS NUMÉRICOS // INTEGRANTE 4</span>
-          <span className="brand-title">Simulador Runge-Kutta (Euler / RK2 / RK4)</span>
+          <span className="brand-title">Runge-Kutta</span>
         </div>
 
         <nav className="station-nav" aria-label="Estaciones de trabajo">
@@ -86,7 +96,8 @@ export const App: React.FC = () => {
             config={config}
             result={result}
             selectedStepIndex={selectedStepIndex}
-            onChangeConfig={setConfig}
+            autoPlayNonce={simRunNonce}
+            onApplyConfig={handleApplyConfig}
             onSelectPreset={handleSelectPreset}
             onSelectStep={(idx) => setSelectedStepIndex(idx)}
             onGoToStepByStep={(idx) => {

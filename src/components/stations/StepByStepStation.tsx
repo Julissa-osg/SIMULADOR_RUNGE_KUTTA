@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { OdeConfig, SimulationResult } from '../../core/odeSolvers';
 import { SlopeZoomChart, SubStepStage } from '../charts/SlopeZoomChart';
 
@@ -73,16 +73,41 @@ export const StepByStepStation: React.FC<StepByStepStationProps> = ({
 }) => {
   const [stage, setStage] = useState<SubStepStage>('compare');
   const [codeLang, setCodeLang] = useState<CodeLang>('pseudo');
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+
+  const safeIdx = result.valid && result.steps.length > 0
+    ? Math.min(Math.max(0, selectedStepIndex), result.steps.length - 1)
+    : 0;
+
+  useEffect(() => {
+    if (!isPlaying || !result.valid || result.steps.length === 0) return;
+
+    const timer = window.setInterval(() => {
+      setStage((prevStage) => {
+        const curStageIdx = STAGES.findIndex((s) => s.id === prevStage);
+        if (curStageIdx < STAGES.length - 1) {
+          return STAGES[curStageIdx + 1].id;
+        }
+        if (safeIdx < result.steps.length - 1) {
+          onSelectStep(safeIdx + 1);
+          return 'init';
+        }
+        setIsPlaying(false);
+        return prevStage;
+      });
+    }, 900);
+
+    return () => window.clearInterval(timer);
+  }, [isPlaying, safeIdx, result.valid, result.steps.length, onSelectStep]);
 
   if (!result.valid || result.steps.length === 0) {
     return (
       <div className="alert-banner">
-        No hay pasos válidos para inspeccionar. Verifica la EDO en la Estación 01.
+        No hay pasos válidos. Verifica la EDO en Simulador.
       </div>
     );
   }
 
-  const safeIdx = Math.min(Math.max(0, selectedStepIndex), result.steps.length - 1);
   const step = result.steps[safeIdx];
   const iv = config.indepVar;
   const dv = config.depVar;
@@ -92,30 +117,74 @@ export const StepByStepStation: React.FC<StepByStepStationProps> = ({
 
   const rowNext = result.rows[safeIdx + 1];
 
+  const isAtVeryEnd = safeIdx >= result.steps.length - 1 && stage === 'compare';
+  const playLabel = isPlaying
+    ? 'Pausar'
+    : (safeIdx > 0 || stage !== 'init') && !isAtVeryEnd
+      ? 'Reanudar'
+      : 'Iniciar';
+
+  const handleTogglePlay = () => {
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    if (isAtVeryEnd) {
+      onSelectStep(0);
+      setStage('init');
+    } else if (stage === 'compare' && safeIdx === 0) {
+      setStage('init');
+    }
+    setIsPlaying(true);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Barra superior de selección de paso y sub-paso */}
       <div className="panel">
-        <div className="panel-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="panel-title">ITERACIÓN ACTIVA:</span>
+        <div className="panel-body" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={handleTogglePlay}
+            >
+              {playLabel}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setIsPlaying(false);
+                onSelectStep(0);
+                setStage('init');
+              }}
+            >
+              Reiniciar
+            </button>
             <button
               type="button"
               className="btn btn-sm"
               disabled={safeIdx === 0}
-              onClick={() => onSelectStep(safeIdx - 1)}
+              onClick={() => {
+                setIsPlaying(false);
+                onSelectStep(safeIdx - 1);
+              }}
             >
-              ← Anterior
+              ←
             </button>
             <select
               className="tech-select"
-              style={{ width: 210 }}
+              style={{ width: 195 }}
               value={safeIdx}
-              onChange={(e) => onSelectStep(Number(e.target.value))}
+              onChange={(e) => {
+                setIsPlaying(false);
+                onSelectStep(Number(e.target.value));
+              }}
             >
               {result.steps.map((s) => (
                 <option key={s.index} value={s.index}>
-                  Paso n={s.index}: {iv} ∈ [{s.x.toFixed(2)}, {s.xNext.toFixed(2)}]
+                  n={s.index}: {iv} ∈ [{s.x.toFixed(2)}, {s.xNext.toFixed(2)}]
                 </option>
               ))}
             </select>
@@ -123,9 +192,12 @@ export const StepByStepStation: React.FC<StepByStepStationProps> = ({
               type="button"
               className="btn btn-sm"
               disabled={safeIdx >= result.steps.length - 1}
-              onClick={() => onSelectStep(safeIdx + 1)}
+              onClick={() => {
+                setIsPlaying(false);
+                onSelectStep(safeIdx + 1);
+              }}
             >
-              Siguiente →
+              →
             </button>
           </div>
 
@@ -135,7 +207,10 @@ export const StepByStepStation: React.FC<StepByStepStationProps> = ({
                 key={st.id}
                 type="button"
                 className={`btn btn-sm ${stage === st.id ? 'btn-active' : ''}`}
-                onClick={() => setStage(st.id)}
+                onClick={() => {
+                  setIsPlaying(false);
+                  setStage(st.id);
+                }}
               >
                 {st.label}
               </button>
@@ -148,7 +223,7 @@ export const StepByStepStation: React.FC<StepByStepStationProps> = ({
         {/* Columna izquierda: Zoom geométrico y sustitución matemática exacta */}
         <div className="panel">
           <div className="panel-header">
-            <span className="panel-title">GEOMETRÍA DE PENDIENTES Y CÁLCULO DEL PASO n={safeIdx}</span>
+            <span className="panel-title">PENDIENTES PASO n={safeIdx}</span>
             <span className="mono" style={{ fontSize: 11, color: '#38e8b0' }}>
               h = {step.hUsed}
             </span>
