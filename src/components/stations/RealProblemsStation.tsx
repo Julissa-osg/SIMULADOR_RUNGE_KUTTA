@@ -1,20 +1,37 @@
 import React, { useMemo, useState } from 'react';
-import { runSimulation } from '../../core/odeSolvers';
+import { OdeConfig, runSimulation } from '../../core/odeSolvers';
 import { PROBLEM_PRESETS, ProblemPreset, SCIENTIFIC_ARTICLES } from '../../core/presets';
 import { solveSirRK4 } from '../../core/sirSolver';
 import { SirChart } from '../charts/SirChart';
 
 interface RealProblemsStationProps {
   activePresetId: string;
+  customPresets: ProblemPreset[];
   onLoadPreset: (preset: ProblemPreset, goToStepByStep?: boolean) => void;
+  onAddCustomPreset: (preset: ProblemPreset) => void;
+  onDeleteCustomPreset: (id: string) => void;
 }
 
 export const RealProblemsStation: React.FC<RealProblemsStationProps> = ({
   activePresetId,
+  customPresets,
   onLoadPreset,
+  onAddCustomPreset,
+  onDeleteCustomPreset,
 }) => {
   const [sirBeta, setSirBeta] = useState<number>(0.42);
   const [sirInitInf, setSirInitInf] = useState<number>(2500);
+
+  const [newTitle, setNewTitle] = useState('');
+  const [newIndep, setNewIndep] = useState<'x' | 't'>('x');
+  const [newDep, setNewDep] = useState<'y' | 'Q'>('y');
+  const [newExpr, setNewExpr] = useState('y - x^2 + 1');
+  const [newExact, setNewExact] = useState('');
+  const [newX0, setNewX0] = useState(0);
+  const [newY0, setNewY0] = useState(0.5);
+  const [newH, setNewH] = useState(0.2);
+  const [newXf, setNewXf] = useState(1);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const sirResult = useMemo(
     () =>
@@ -30,12 +47,58 @@ export const RealProblemsStation: React.FC<RealProblemsStationProps> = ({
     [sirBeta, sirInitInf]
   );
 
+  const allPresets = useMemo(
+    () => [...customPresets, ...PROBLEM_PRESETS],
+    [customPresets]
+  );
+
+  const customIds = useMemo(
+    () => new Set(customPresets.map((p) => p.id)),
+    [customPresets]
+  );
+
   const precomputed = useMemo(() => {
-    return PROBLEM_PRESETS.map((preset) => ({
+    return allPresets.map((preset) => ({
       preset,
       sim: runSimulation(preset.config),
     }));
-  }, []);
+  }, [allPresets]);
+
+  const handleCreateExercise = (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = `custom-${Date.now()}`;
+    const cfg: OdeConfig = {
+      id,
+      indepVar: newIndep,
+      depVar: newDep,
+      equationExpr: newExpr,
+      exactExpr: newExact,
+      x0: newX0,
+      y0: newY0,
+      h: newH,
+      xf: newXf,
+    };
+    const check = runSimulation(cfg);
+    if (!check.valid) {
+      setFormError(check.error ?? 'Revisa los datos del ejercicio.');
+      return;
+    }
+    setFormError(null);
+    const title = newTitle.trim() || `Ejercicio: d${newDep}/d${newIndep} = ${newExpr}`;
+    onAddCustomPreset({
+      id,
+      code: 'PERSONALIZADO',
+      title,
+      domain: 'Agregado por usuario',
+      summary: `Problema d${newDep}/d${newIndep} = ${newExpr} con ${newDep}(${newX0}) = ${newY0}.`,
+      realWorldWhy: 'Ejercicio personalizado listo para simular paso a paso.',
+      equationDisplay: `d${newDep}/d${newIndep} = ${newExpr}`,
+      exactDisplay: newExact.trim() ? `${newDep}(${newIndep}) = ${newExact}` : 'Referencia numérica RK4 fina',
+      unitsX: newIndep,
+      unitsY: newDep,
+      config: cfg,
+    });
+  };
 
   const sirLast = sirResult.points[sirResult.points.length - 1];
 
@@ -189,12 +252,100 @@ export const RealProblemsStation: React.FC<RealProblemsStationProps> = ({
         </div>
       </div>
 
-      {/* Catálogo de 6 Casos de EDO (incluye Router, Pizarra y'=y, CPU, Logístico, RC y No Integrable) */}
+      {/* Sección para agregar un nuevo ejercicio directamente en Casos */}
+      <div className="panel">
+        <div className="panel-header">
+          <span className="panel-title">+ AGREGAR NUEVO EJERCICIO</span>
+          <span className="mono" style={{ fontSize: 11, color: '#38e8b0' }}>
+            Se guarda y simula paso a paso
+          </span>
+        </div>
+        <div className="panel-body">
+          {formError && <div className="alert-banner">{formError}</div>}
+          <form onSubmit={handleCreateExercise}>
+            <div className="grid-4col" style={{ marginBottom: 10 }}>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>Título</span></label>
+                <input
+                  type="text"
+                  className="tech-input"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Ej: Ejercicio de clase"
+                />
+              </div>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>Variables</span></label>
+                <select
+                  className="tech-select"
+                  value={`${newIndep},${newDep}`}
+                  onChange={(e) => {
+                    const [iv, dv] = e.target.value.split(',') as ['x' | 't', 'y' | 'Q'];
+                    setNewIndep(iv);
+                    setNewDep(dv);
+                  }}
+                >
+                  <option value="x,y">x, y (dy/dx)</option>
+                  <option value="t,y">t, y (dy/dt)</option>
+                  <option value="t,Q">t, Q (dQ/dt)</option>
+                </select>
+              </div>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>d{newDep}/d{newIndep} = f({newIndep}, {newDep})</span></label>
+                <input
+                  type="text"
+                  className="tech-input"
+                  value={newExpr}
+                  onChange={(e) => setNewExpr(e.target.value)}
+                  placeholder="Ej: y - x^2 + 1"
+                />
+              </div>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>Exacta (opcional)</span></label>
+                <input
+                  type="text"
+                  className="tech-input"
+                  value={newExact}
+                  onChange={(e) => setNewExact(e.target.value)}
+                  placeholder="Vacío = ref. RK4"
+                />
+              </div>
+            </div>
+
+            <div className="grid-4col" style={{ alignItems: 'end' }}>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>{newIndep}₀</span></label>
+                <input type="number" step="any" className="tech-input" value={newX0} onChange={(e) => setNewX0(Number(e.target.value))} />
+              </div>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>{newDep}₀</span></label>
+                <input type="number" step="any" className="tech-input" value={newY0} onChange={(e) => setNewY0(Number(e.target.value))} />
+              </div>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>Paso h</span></label>
+                <input type="number" step="any" min="0.001" className="tech-input" value={newH} onChange={(e) => setNewH(Number(e.target.value))} />
+              </div>
+              <div className="field-group" style={{ marginBottom: 0 }}>
+                <label className="field-label"><span>{newIndep}_final</span></label>
+                <input type="number" step="any" className="tech-input" value={newXf} onChange={(e) => setNewXf(Number(e.target.value))} />
+              </div>
+            </div>
+
+            <div className="btn-row" style={{ marginTop: 10 }}>
+              <button type="submit" className="btn btn-primary">
+                Agregar y Simular
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {/* Catálogo de Casos de EDO */}
       <div className="panel">
         <div className="panel-header">
           <span className="panel-title">CASOS DE EDO PARA SIMULAR PASO A PASO</span>
           <span className="mono" style={{ fontSize: 11, color: '#9aa6b5' }}>
-            {PROBLEM_PRESETS.length} modelos cargables
+            {allPresets.length} modelos cargables
           </span>
         </div>
       </div>
@@ -286,6 +437,16 @@ export const RealProblemsStation: React.FC<RealProblemsStationProps> = ({
                   >
                     Ver Paso a Paso
                   </button>
+                  {customIds.has(preset.id) && (
+                    <button
+                      type="button"
+                      className="btn"
+                      style={{ borderColor: 'rgba(255, 107, 107, 0.5)', color: '#ff6b6b' }}
+                      onClick={() => onDeleteCustomPreset(preset.id)}
+                    >
+                      Eliminar
+                    </button>
+                  )}
                 </div>
               </div>
             </article>

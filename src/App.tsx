@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { OdeConfig, runSimulation } from './core/odeSolvers';
 import { PROBLEM_PRESETS, ProblemPreset } from './core/presets';
 import { CourseAdvantageStation } from './components/stations/CourseAdvantageStation';
@@ -15,6 +15,8 @@ const STATIONS: { id: StationId; num: string; label: string }[] = [
   { id: 'course', num: '04', label: 'Curso' },
 ];
 
+const STORAGE_KEY = 'rk_custom_presets_v1';
+
 export const App: React.FC = () => {
   const [station, setStation] = useState<StationId>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -22,6 +24,30 @@ export const App: React.FC = () => {
     if (s === 'step' || s === 'real' || s === 'course') return s;
     return 'sim';
   });
+
+  const [customPresets, setCustomPresets] = useState<ProblemPreset[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(customPresets));
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }, [customPresets]);
+
+  const allPresets = useMemo(
+    () => [...PROBLEM_PRESETS, ...customPresets],
+    [customPresets]
+  );
 
   const [config, setConfig] = useState<OdeConfig>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -61,6 +87,21 @@ export const App: React.FC = () => {
     setStation(goToStepByStep ? 'step' : 'sim');
   };
 
+  const handleAddCustomPreset = (preset: ProblemPreset, navigateToSim = true) => {
+    setCustomPresets((prev) => [preset, ...prev]);
+    handleApplyConfig(preset.config, true);
+    if (navigateToSim) {
+      setStation('sim');
+    }
+  };
+
+  const handleDeleteCustomPreset = (id: string) => {
+    setCustomPresets((prev) => prev.filter((p) => p.id !== id));
+    if (config.id === id) {
+      handleSelectPreset(PROBLEM_PRESETS[0]);
+    }
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -95,10 +136,12 @@ export const App: React.FC = () => {
           <SimulatorStation
             config={config}
             result={result}
+            presets={allPresets}
             selectedStepIndex={selectedStepIndex}
             autoPlayNonce={simRunNonce}
             onApplyConfig={handleApplyConfig}
             onSelectPreset={handleSelectPreset}
+            onSaveCustomPreset={(preset) => handleAddCustomPreset(preset, false)}
             onSelectStep={(idx) => setSelectedStepIndex(idx)}
             onGoToStepByStep={(idx) => {
               setSelectedStepIndex(idx);
@@ -119,7 +162,10 @@ export const App: React.FC = () => {
         {station === 'real' && (
           <RealProblemsStation
             activePresetId={config.id}
+            customPresets={customPresets}
             onLoadPreset={handleLoadFromRealStation}
+            onAddCustomPreset={(preset) => handleAddCustomPreset(preset, true)}
+            onDeleteCustomPreset={handleDeleteCustomPreset}
           />
         )}
 

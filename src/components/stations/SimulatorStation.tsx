@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { runConvergenceAnalysis } from '../../core/convergence';
 import { exportSvgToPng, exportTableToCsv } from '../../core/exportUtils';
-import { OdeConfig, SimulationResult } from '../../core/odeSolvers';
+import { OdeConfig, SimulationResult, runSimulation } from '../../core/odeSolvers';
 import { PROBLEM_PRESETS, ProblemPreset } from '../../core/presets';
 import { ConvergenceChart } from '../charts/ConvergenceChart';
 import { ErrorChart } from '../charts/ErrorChart';
@@ -21,10 +21,12 @@ const SPEED_MS: Record<PlaybackSpeed, number> = {
 interface SimulatorStationProps {
   config: OdeConfig;
   result: SimulationResult;
+  presets: ProblemPreset[];
   selectedStepIndex: number;
   autoPlayNonce: number;
   onApplyConfig: (next: OdeConfig, triggerAutoPlay?: boolean) => void;
   onSelectPreset: (preset: ProblemPreset, xfOverride?: number) => void;
+  onSaveCustomPreset: (preset: ProblemPreset) => void;
   onSelectStep: (stepIndex: number) => void;
   onGoToStepByStep: (stepIndex: number) => void;
 }
@@ -32,15 +34,18 @@ interface SimulatorStationProps {
 export const SimulatorStation: React.FC<SimulatorStationProps> = ({
   config,
   result,
+  presets,
   selectedStepIndex,
   autoPlayNonce,
   onApplyConfig,
   onSelectPreset,
+  onSaveCustomPreset,
   onSelectStep,
   onGoToStepByStep,
 }) => {
   const [scopeTab, setScopeTab] = useState<ScopeTab>('trajectories');
   const [draft, setDraft] = useState<OdeConfig>(config);
+  const [customTitle, setCustomTitle] = useState<string>('');
   const [channels, setChannels] = useState<ChannelVisibility>({
     exact: true,
     rk4: true,
@@ -110,7 +115,7 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
     return runConvergenceAnalysis(config);
   }, [scopeTab, config, result.valid]);
 
-  const activePreset = PROBLEM_PRESETS.find((p) => p.id === config.id);
+  const activePreset = presets.find((p) => p.id === config.id);
 
   const toggleChannel = (key: keyof ChannelVisibility) => {
     setChannels((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -129,6 +134,46 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
   const handleSubmitProblem = (e: React.FormEvent) => {
     e.preventDefault();
     onApplyConfig({ ...draft, id: draft.id || 'custom' }, true);
+  };
+
+  const handleNewExercise = () => {
+    setCustomTitle('');
+    setDraft({
+      id: 'custom',
+      indepVar: 'x',
+      depVar: 'y',
+      equationExpr: '',
+      exactExpr: '',
+      x0: 0,
+      y0: 1,
+      h: 0.2,
+      xf: 1,
+    });
+  };
+
+  const handleSaveExercise = () => {
+    const testSim = runSimulation({ ...draft, id: 'custom-check' });
+    if (!testSim.valid) {
+      onApplyConfig({ ...draft, id: 'custom' }, false);
+      return;
+    }
+    const newId = `custom-${Date.now()}`;
+    const title = customTitle.trim() || `Ejercicio: d${draft.depVar}/d${draft.indepVar} = ${draft.equationExpr}`;
+    const savedConfig: OdeConfig = { ...draft, id: newId };
+    onSaveCustomPreset({
+      id: newId,
+      code: 'PERSONALIZADO',
+      title,
+      domain: 'Ejercicio Agregado',
+      summary: `Problema personalizado d${draft.depVar}/d${draft.indepVar} = ${draft.equationExpr} con ${draft.depVar}(${draft.x0}) = ${draft.y0}.`,
+      realWorldWhy: 'Ejercicio agregado manualmente por el usuario.',
+      equationDisplay: `d${draft.depVar}/d${draft.indepVar} = ${draft.equationExpr}`,
+      exactDisplay: draft.exactExpr.trim() ? `${draft.depVar}(${draft.indepVar}) = ${draft.exactExpr}` : 'Referencia numérica RK4 fina',
+      unitsX: draft.indepVar,
+      unitsY: draft.depVar,
+      config: savedConfig,
+    });
+    setCustomTitle('');
   };
 
   const handlePlayPauseResume = () => {
@@ -180,9 +225,13 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
       <aside className="panel">
         <div className="panel-header">
           <span className="panel-title">PARÁMETROS</span>
-          <span className="mono" style={{ fontSize: 11, color: '#657282' }}>
-            {draft.indepVar}, {draft.depVar}
-          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={handleNewExercise}
+          >
+            + Nuevo ejercicio
+          </button>
         </div>
         <div className="panel-body">
           <div className="field-group">
@@ -193,11 +242,11 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               className="tech-select"
               value={activePreset ? activePreset.id : 'custom'}
               onChange={(e) => {
-                const found = PROBLEM_PRESETS.find((p) => p.id === e.target.value);
+                const found = presets.find((p) => p.id === e.target.value);
                 if (found) onSelectPreset(found);
               }}
             >
-              {PROBLEM_PRESETS.map((p) => (
+              {presets.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.code.split('//')[0].trim()} — {p.title}
                 </option>
@@ -325,6 +374,50 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
           <form onSubmit={handleSubmitProblem}>
             <div className="field-group">
               <label className="field-label">
+                <span>Variables</span>
+                <span className="btn-row" style={{ gap: 4 }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${draft.indepVar === 'x' && draft.depVar === 'y' ? 'btn-active' : ''}`}
+                    onClick={() => setDraft({ ...draft, id: 'custom', indepVar: 'x', depVar: 'y' })}
+                  >
+                    x, y
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${draft.indepVar === 't' && draft.depVar === 'y' ? 'btn-active' : ''}`}
+                    onClick={() => setDraft({ ...draft, id: 'custom', indepVar: 't', depVar: 'y' })}
+                  >
+                    t, y
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${draft.indepVar === 't' && draft.depVar === 'Q' ? 'btn-active' : ''}`}
+                    onClick={() => setDraft({ ...draft, id: 'custom', indepVar: 't', depVar: 'Q' })}
+                  >
+                    t, Q
+                  </button>
+                </span>
+              </label>
+            </div>
+
+            {draft.id === 'custom' && (
+              <div className="field-group">
+                <label className="field-label">
+                  <span>Nombre (si lo guardas)</span>
+                </label>
+                <input
+                  type="text"
+                  className="tech-input"
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  placeholder="Ej: Ejercicio de clase #1"
+                />
+              </div>
+            )}
+
+            <div className="field-group">
+              <label className="field-label">
                 <span>d{draft.depVar}/d{draft.indepVar} = f({draft.indepVar}, {draft.depVar})</span>
               </label>
               <input
@@ -413,13 +506,24 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="btn btn-primary"
-              style={{ width: '100%', marginBottom: 12, padding: '8px 12px' }}
-            >
-              Simular Problema
-            </button>
+            <div className="btn-row" style={{ marginBottom: 12 }}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ flex: 1, padding: '8px 10px' }}
+              >
+                Simular Problema
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: '8px 10px' }}
+                onClick={handleSaveExercise}
+                title="Guardar este ejercicio en la pestaña Casos"
+              >
+                Guardar
+              </button>
+            </div>
           </form>
 
           <div className="field-group">
