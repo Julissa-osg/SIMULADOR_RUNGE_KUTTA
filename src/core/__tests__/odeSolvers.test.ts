@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { runConvergenceAnalysis, runSimpsonEquivalence } from '../convergence';
 import { runSimulation } from '../odeSolvers';
 import { PROBLEM_PRESETS } from '../presets';
+import { solveSirRK4 } from '../sirSolver';
 
 describe('odeSolvers — Validación contra Métodos_Numericos_Informe.pdf', () => {
   it('reproduce exactamente el Cuadro 3 y las pendientes k1..k4 del problema del router en t1 = 1', () => {
@@ -55,5 +56,34 @@ describe('odeSolvers — Validación contra Métodos_Numericos_Informe.pdf', () 
     const bridge = runSimpsonEquivalence('sin(x) + 0.5*x^2', 0, 3, 12);
     expect(bridge.valid).toBe(true);
     expect(bridge.difference).toBeLessThan(1e-12);
+  });
+
+  it('reproduce el ejemplo de pizarra y\'=y, y(0)=1, h=0.2 (k1=1, k2=1.1, k3=1.11, k4=1.222, y1=1.2214)', () => {
+    const boardPreset = PROBLEM_PRESETS.find((p) => p.id === 'board-exp')!;
+    const sim = runSimulation(boardPreset.config);
+    expect(sim.valid).toBe(true);
+
+    const step0 = sim.steps[0];
+    expect(step0.rk4.k1).toBeCloseTo(1, 6);
+    expect(step0.rk4.k2).toBeCloseTo(1.1, 6);
+    expect(step0.rk4.k3).toBeCloseTo(1.11, 6);
+    expect(step0.rk4.k4).toBeCloseTo(1.222, 6);
+    expect(step0.rk4.yNext).toBeCloseTo(1.2214, 6);
+  });
+
+  it('conserva la población total S+I+R en el modelo SIR resuelto con RK4', () => {
+    const N = 10135105;
+    const sir = solveSirRK4({
+      population: N,
+      initialInfected: 2500,
+      initialRecovered: 0,
+      betaPerCapita: 0.42,
+      gamma: 0.003861,
+      weeks: 37,
+      h: 1,
+    });
+    expect(sir.points).toHaveLength(38);
+    const last = sir.points[sir.points.length - 1];
+    expect(last.S + last.I + last.R).toBeCloseTo(N, 1);
   });
 });

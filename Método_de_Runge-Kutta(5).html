@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Método de Runge-Kutta</title>
+<meta name="claude:search" content="Presentación interactiva en español sobre el método de Runge-Kutta para ecuaciones diferenciales, con estilo de tarjetas y cuadrícula en violeta y beige. Explica Euler, RK2 y RK4, resuelve el ejercicio de la cola de un router paso a paso y incluye un mini simulador con control del tamaño de paso.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap">
+<style>
+:root{--pbg:#ebe6f5;--ptx:#2f2552;--pbtn:#6f5aa5;--pbtx:#f1ead2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--pbg:#17122a;--ptx:#ece6fa;--pbtn:#8a73c0;--pbtx:#17122a}}
+:root[data-theme="dark"]{--pbg:#17122a;--ptx:#ece6fa;--pbtn:#8a73c0;--pbtx:#17122a}
+html{scroll-padding-top:env(safe-area-inset-top,0px);font-size:clamp(15px,min(1.5vw,2.6vh),28px)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ptx);background:var(--pbg);font:500 1rem/1.5 Quicksand,system-ui,sans-serif}
+body{overflow:hidden}
+main{position:fixed;inset:0;padding:calc(8px + env(safe-area-inset-top,0px)) 10px calc(8px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;overflow:hidden}
+.slide{--hot:#d0662c;--tx:var(--ink);--line:var(--ink);--g:var(--card);--g3:var(--p1);position:relative;border-radius:26px;overflow:hidden;flex:1;display:flex;flex-direction:column;min-height:0;background:var(--bg);color:var(--ink);transition:background .5s,color .5s;box-shadow:0 10px 30px rgba(40,25,80,.25)}
+.slide.bei{--bg:#efe7cc;--ink:#4a3d78;--card:#b6a6dc;--ci:#2f2552;--card2:#f8f3df;--c2i:#4a3d78;--card3:#d8ceab;--c3i:#3b3160;--p1:#6f5aa5;--p2:#cdc19c;--rule:rgba(74,61,120,.3)}
+.slide.vio{--hot:#f0a35e;--bg:#7561a8;--ink:#f1ead2;--card:#a794d6;--ci:#241a45;--card2:#5a4a8d;--c2i:#f1ead2;--card3:#ece3c8;--c3i:#3b2f66;--p1:#4c3c7e;--p2:#ece3c8;--rule:rgba(241,234,210,.3)}
+.deco{position:absolute;inset:0;pointer-events:none;z-index:0}
+.deco i{position:absolute;display:block;background:var(--p1);width:24px;transition:background .5s}
+.deco .d{top:-8px;border-radius:0 0 12px 12px}.deco .u{bottom:-8px;border-radius:12px 12px 0 0}
+.deco .o{width:22px;height:22px;border-radius:50%}.deco .t{background:var(--p2)}
+section{display:none;padding:34px 60px 40px;overflow:auto;position:relative;z-index:1}
+section.cur{display:flex;flex-direction:column;justify-content:center;flex:1;animation:in .5s ease}
+section.cv.cur{align-items:center;text-align:center}
+@keyframes in{from{opacity:0;transform:translateX(18px)}}
+h1,h2,h3,.ff{font-family:Quicksand,sans-serif;font-weight:700;margin:0;text-transform:none}
+h1{font-size:3.4rem;line-height:1.1;margin:12px 0 8px}
+h2{align-self:flex-start;font-size:2rem;line-height:1.15;position:relative;padding-bottom:16px;margin:0 0 24px}
+h2::after{content:"";position:absolute;left:0;bottom:0;width:110px;height:10px;border-radius:5px;background:var(--p2)}
+h3{font-size:1.1rem;margin-bottom:8px}
+p{margin:0 0 10px}
+.sub{font-size:1.3rem;opacity:.85}
+.pill{display:inline-block;background:var(--p2);color:#3b3160;font-weight:700;border-radius:999px;padding:6px 30px;letter-spacing:.06em;margin-top:8px}
+.tri{position:relative;width:46px;height:50px}.tri::before,.tri::after{content:"";position:absolute;left:0;width:46px;background:var(--p1);clip-path:polygon(50% 0,100% 100%,0 100%)}.tri::before{top:0;height:22px}.tri::after{top:26px;height:24px}
+.cd{background:var(--card);color:var(--ci);--tx:var(--ci);--line:var(--ci);border-radius:22px;padding:16px 20px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+.cd.w{background:var(--card2);color:var(--c2i);--tx:var(--c2i);--line:var(--c2i)}
+.cd.g{background:var(--card3);color:var(--c3i);--tx:var(--c3i);--line:var(--c3i)}
+.grid{display:grid;gap:22px}.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}.c5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:760px){.c2,.c3,.c4,.c5{grid-template-columns:1fr}section{padding:22px 18px 26px}.deco i:nth-child(n+5){display:none}}
+.st{opacity:0;transform:translateY(12px);transition:opacity .55s,transform .55s}.st.on{opacity:1;transform:none}
+.sv{opacity:0;transition:opacity .6s}.sv.on{opacity:1}
+.dr{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.2s ease,opacity .3s}.dr.on{stroke-dashoffset:0}
+.star{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--p1);color:var(--bg);font-weight:700;margin-bottom:8px}
+.eq{font:600 1.25rem/1.7 "Cambria Math",Georgia,serif;margin:4px 0}
+.res{display:inline-block;background:var(--hot);color:#1d1530;font-weight:700;padding:4px 18px;border-radius:999px}
+.chip{display:inline-block;background:var(--p2);color:#3b3160;border-radius:999px;padding:3px 16px;margin:0 6px 8px 0;font-weight:700;font-size:.9rem}
+.mut{font-size:.88rem;opacity:.85}
+.row{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 8px;border-bottom:2px solid var(--rule);text-align:right}th:first-child,td:first-child{text-align:left}th{font-weight:700;font-size:.9rem}
+td.b{background:var(--hot);color:#1d1530;font-weight:700}
+.tabs{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+button{font:700 .95rem Quicksand,sans-serif;color:var(--pbtx);background:var(--pbtn);border:none;border-radius:999px;padding:9px 22px;min-height:42px;cursor:pointer;transition:transform .15s}
+button:hover{transform:translateY(-1px)}button:active{transform:translateY(1px)}
+.slide button{background:var(--p1);color:var(--bg)}.slide button.on{background:var(--hot);color:#1d1530}
+.nav .go{background:#d0662c;color:#1d1530}
+button:focus-visible,input:focus-visible{outline:3px solid #d0662c;outline-offset:2px}
+button:disabled{opacity:.4}
+.pn{display:none}.pn.on{display:block;animation:in .4s ease}
+svg{width:100%;height:auto;max-height:62vh;display:block}svg text{fill:var(--tx);font:600 12px Quicksand,sans-serif}
+.pk{fill:var(--hot)}
+@keyframes inn{from{transform:translateX(0)}to{transform:translateX(220px)}}
+@keyframes out{from{transform:translateX(0)}to{transform:translateX(90px)}}
+.a{animation:inn 3s linear infinite}.o{animation:out 5s linear infinite}
+.bar{height:16px;background:var(--hot);border-radius:8px;transition:width .5s}
+input[type=range]{width:100%;accent-color:var(--hot)}
+.ani{stroke-dasharray:1;stroke-dashoffset:1;animation:drw 1.4s ease forwards}@keyframes drw{to{stroke-dashoffset:0}}
+.chip input{margin-right:6px;accent-color:var(--hot)}
+.nav{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dots i{width:14px;height:14px;border-radius:50%;background:var(--pbtn);opacity:.35;cursor:pointer}.dots i.cur{opacity:1;background:#d0662c}
+.pg{margin-left:auto;font-weight:700}
+a{color:inherit}
+.part{align-self:flex-start;background:var(--p2);color:#3b3160;font-weight:700;font-size:.8rem;border-radius:999px;padding:2px 14px;margin-bottom:8px}
+.pctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-bottom:14px}
+.pctl label{display:flex;flex-direction:column;font-weight:700;font-size:.8rem;gap:3px}
+.pctl label.chip{flex-direction:row;align-items:center}
+.pctl input[type=number],.pctl input[type=text]{width:88px;background:var(--card2);color:var(--c2i);border:2px solid var(--p1);border-radius:12px;padding:6px 8px;font:600 .95rem Quicksand,sans-serif}
+.perr{color:var(--hot);font-weight:700;font-size:.85rem}
+td small{display:block;opacity:.8;font-size:.75rem;font-weight:500}
+.gctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:flex-end;margin-bottom:12px}
+.gctl label{display:flex;flex-direction:column;font-weight:700;font-size:.82rem;gap:2px}
+.gctl input[type=range]{width:150px}
+.gctl button{padding:5px 16px;min-height:34px;font-size:.85rem}
+.nodr .dr{transition:none}.nodr .ani{animation:none;stroke-dashoffset:0}
+.fl{display:inline-block;background:var(--p2);color:#3b3160;font-weight:700;font-size:.78rem;border-radius:14px;padding:2px 12px;margin:2px 0 4px;line-height:1.35}
+</style>
+</head>
+<body>
+<main>
+<div class="slide vio"><div class="deco"><i class="d" style="right:28px;height:120px"></i><i class="d t" style="right:62px;height:70px"></i><i class="d" style="right:96px;height:150px"></i><i class="d t" style="right:130px;height:44px"></i><i class="o t" style="right:28px;top:140px"></i><i class="u" style="left:28px;height:90px"></i><i class="u t" style="left:62px;height:140px"></i><i class="u" style="left:96px;height:56px"></i><i class="o" style="left:28px;bottom:110px"></i></div>
+
+<section class="cv">
+<div class="tri"></div>
+<h1>Método de Runge-Kutta</h1>
+<p class="sub">Ecuaciones diferenciales paso a paso</p>
+<div class="pill">MÉTODOS NUMÉRICOS · SEMESTRE V</div>
+<p class="st" data-n="1" style="margin-top:22px"><b>Docente:</b> Ing. Zanabria Ortega Milder<br>Universidad Nacional del Altiplano · Ingeniería de Sistemas · Puno, Perú 2026</p>
+<div class="grid c2 st" data-n="2" style="max-width:760px;width:100%">
+<div class="cd w">Mullisaca Condori Milaydi</div><div class="cd w">Aico Ramos Kriss Khaterine</div>
+<div class="cd w">Mestas Huanca Julissa Esther</div><div class="cd w">Huamantuma Aviles David</div></div>
+<p class="mut st" data-n="3" style="margin-top:16px">Usa las flechas del teclado o los botones. Cada clic muestra una pieza nueva.</p>
+</section>
+
+<section><div class="part">Parte 1</div>
+<h2>Introducción</h2>
+<div class="grid c3">
+<div class="cd st" data-n="1"><span class="star"><span>01</span></span><h3>¿Cómo calcula una computadora?</h3><p>Los métodos numéricos obtienen soluciones aproximadas con operaciones aritméticas cuando no hay solución exacta sencilla.</p></div>
+<div class="cd w st" data-n="2"><span class="star"><span>02</span></span><h3>En Ingeniería de Sistemas</h3><p>Permiten automatizar cálculos, modelar sistemas y simular situaciones reales mediante algoritmos.</p></div>
+<div class="cd g st" data-n="3"><span class="star"><span>03</span></span><h3>Qué veremos</h3><p>Fundamentos de Runge-Kutta, Euler, RK2 y RK4, un ejercicio resuelto, comparación con la solución exacta y un simulador.</p></div>
+</div>
+</section>
+
+<section><div class="part">Parte 1</div>
+<h2>Objetivos</h2>
+<div class="cd g st" data-n="1" style="margin-bottom:22px"><h3>Objetivo general</h3><p>Analizar y aplicar Runge-Kutta para obtener soluciones aproximadas de ecuaciones diferenciales ordinarias, evaluar su precisión y implementarlo en un simulador.</p></div>
+<div class="grid c4">
+<div class="cd w st" data-n="2"><span class="star"><span>1</span></span><p>Comprender los fundamentos de los métodos numéricos y de Runge-Kutta.</p></div>
+<div class="cd w st" data-n="3"><span class="star"><span>2</span></span><p>Explicar Euler, RK2 y RK4: fórmulas y variables.</p></div>
+<div class="cd w st" data-n="4"><span class="star"><span>3</span></span><p>Resolver problemas de valor inicial y comparar con soluciones exactas.</p></div>
+<div class="cd w st" data-n="5"><span class="star"><span>4</span></span><p>Implementar los métodos y desarrollar un simulador.</p></div>
+</div>
+</section>
+
+<section><div class="part">Parte 1</div>
+<h2>Métodos numéricos y Runge-Kutta</h2>
+<div class="grid c2">
+<div class="cd st" data-n="1"><h3>Métodos numéricos</h3><p>Procedimientos que dan soluciones aproximadas mediante operaciones aritméticas y algoritmos (Chapra y Canale, 2007; Nakamura, 1992).</p>
+<span class="chip">Bisección</span><span class="chip">Newton-Raphson</span><span class="chip">Euler</span><span class="chip">Runge-Kutta</span><span class="chip">Integración numérica</span></div>
+<div class="cd g st" data-n="2"><h3>Runge-Kutta</h3><p>Familia de métodos para ecuaciones diferenciales con condición inicial. Calcula <b>varias pendientes</b> dentro de cada intervalo y las combina, sin derivadas de orden superior.</p></div>
+<div class="cd w st" data-n="3"><h3>RK2</h3><p>Dos evaluaciones de la función por paso.</p></div>
+<div class="cd w st" data-n="4"><h3>RK4</h3><p>Cuatro evaluaciones combinadas con una ponderación: mayor precisión en muchos problemas.</p></div>
+</div>
+</section>
+
+<section><div class="part">Parte 1</div>
+<h2>¿Para qué sirve?</h2>
+<div class="grid c5">
+<div class="cd st" data-n="1"><h3>Física</h3><p class="mut">Movimiento de cuerpos, trayectorias, sistemas dinámicos.</p></div>
+<div class="cd w st" data-n="2"><h3>Ingeniería</h3><p class="mut">Circuitos eléctricos, sistemas mecánicos, fenómenos físicos.</p></div>
+<div class="cd g st" data-n="3"><h3>Informática</h3><p class="mut">Simuladores, modelado computacional, algoritmos.</p></div>
+<div class="cd w st" data-n="4"><h3>Biología</h3><p class="mut">Crecimiento de poblaciones y procesos biológicos.</p></div>
+<div class="cd st" data-n="5"><h3>Economía</h3><p class="mut">Modelos dinámicos y evolución de variables.</p></div>
+</div>
+<p class="st" data-n="6" style="margin-top:22px">En Ingeniería de Sistemas, los modelos matemáticos se vuelven algoritmos: cálculos repetitivos, resultados visualizados y análisis del comportamiento de sistemas.</p>
+</section>
+
+<section><div class="part">Parte 1</div>
+<h2>Problemas de valor inicial</h2>
+<div class="grid c2">
+<div>
+<div class="cd g st" data-n="1"><p class="eq">dy/dx = f(x, y)</p><p class="eq">y(x₀) = y₀</p></div>
+<p class="st" data-n="2" style="margin-top:16px">El intervalo se divide en pasos pequeños de tamaño <b>h</b>. Un h menor da más precisión pero más cálculos.</p></div>
+<div>
+<div class="row st" data-n="3"><b class="ff">x</b><span>variable independiente</span></div>
+<div class="row st" data-n="4"><b class="ff">y</b><span>variable dependiente (la función desconocida)</span></div>
+<div class="row st" data-n="5"><b class="ff">f(x, y)</b><span>función que define la ecuación diferencial: da la pendiente</span></div>
+<div class="row st" data-n="6"><b class="ff">x₀, y₀</b><span>valores iniciales conocidos</span></div>
+<div class="row st" data-n="7"><b class="ff">h</b><span>tamaño del paso; k₁…k₄ son las pendientes</span></div>
+</div></div>
+</section>
+
+<section><div class="part">Parte 1</div>
+<h2>Ventajas y desventajas</h2>
+<div class="grid c2">
+<div class="cd g"><h3>Ventajas</h3>
+<p class="st" data-n="1">Aproximaciones precisas de EDO.</p><p class="st" data-n="2">No requiere derivadas de orden superior.</p><p class="st" data-n="3">Sirve en ingeniería y ciencias.</p><p class="st" data-n="4">Fácil de programar y simular.</p></div>
+<div class="cd w"><h3>Desventajas</h3>
+<p class="st" data-n="5">Varias evaluaciones de f por paso.</p><p class="st" data-n="6">La precisión depende de h y del método.</p><p class="st" data-n="7">Muchas iteraciones con intervalos largos o h pequeño.</p><p class="st" data-n="8">No garantiza estabilidad en todo problema.</p></div>
+</div>
+</section>
+
+<section><div class="part">Parte 2</div>
+<h2>Los tres métodos</h2>
+<div class="tabs" id="tb"><button class="on" data-t="0">Euler</button><button data-t="1">RK2</button><button data-t="2">RK4</button></div>
+<div class="pn on cd"><p class="eq">y<sub>n+1</sub> = y<sub>n</sub> + h·f(x<sub>n</sub>, y<sub>n</sub>)</p><p>Usa solo la pendiente del punto actual. <b>1 pendiente · orden 1 · error global O(h)</b></p></div>
+<div class="pn cd"><p class="eq">k₁ = f(xₙ, yₙ)</p><p class="eq">k₂ = f(xₙ + h/2, yₙ + (h/2)·k₁)</p><p class="eq">yₙ₊₁ = yₙ + h·k₂</p><p>Variante del punto medio. <b>2 pendientes · orden 2 · error global O(h²)</b></p></div>
+<div class="pn cd"><p class="eq">k₁ = f(xₙ, yₙ) &nbsp; k₂ = f(xₙ + h/2, yₙ + (h/2)k₁)</p><p class="eq">k₃ = f(xₙ + h/2, yₙ + (h/2)k₂) &nbsp; k₄ = f(xₙ + h, yₙ + h·k₃)</p><p class="eq">yₙ₊₁ = yₙ + (h/6)(k₁ + 2k₂ + 2k₃ + k₄)</p><p><b>4 pendientes · orden 4 · error global O(h⁴)</b>. Siempre: xₙ₊₁ = xₙ + h.</p></div>
+<p class="mut" style="margin-top:14px">Toca cada método para ver sus fórmulas.</p>
+</section>
+
+<section><div class="part">Parte 2</div>
+<h2>Euler en el gráfico</h2>
+<div class="gctl" data-bar="h,q0,lam,mu"></div>
+<div class="grid c2"><div class="cd w"><svg id="g1" viewBox="0 0 620 300" role="img" aria-label="Un paso del método de Euler sobre la curva exacta"></svg></div><div id="cp1"></div></div>
+</section>
+
+<section><div class="part">Parte 2</div>
+<h2>RK2 en el gráfico</h2>
+<div class="gctl" data-bar="h,q0,lam,mu"></div>
+<div class="grid c2"><div class="cd w"><svg id="g2" viewBox="0 0 620 300" role="img" aria-label="Un paso del método RK2 sobre la curva exacta"></svg></div><div id="cp2"></div></div>
+</section>
+
+<section><div class="part">Parte 2</div>
+<h2>RK4 en el gráfico</h2>
+<div class="gctl" data-bar="h,q0,lam,mu"></div>
+<div class="grid c2"><div class="cd w"><svg id="g3" viewBox="0 0 620 300" role="img" aria-label="Un paso del método RK4 sobre la curva exacta"></svg></div><div id="cp3"></div></div>
+</section>
+
+<section><div class="part">Parte 2</div>
+<h2>Explorador de métodos</h2>
+<div class="gctl" data-bar="h,q0,lam,mu"></div>
+<div class="grid c2">
+<div class="cd w"><svg id="ex" viewBox="0 0 520 300" role="img" aria-label="Curva exacta de la cola y aproximaciones de Euler, RK2 y RK4"></svg></div>
+<div>
+<p>Cola del router de t = 0 a t = 5. Mueve las barras y mira cómo cada método sigue (o se aleja de) la curva.</p>
+<div><label class="chip"><input type="checkbox" id="c1" checked>Euler</label><label class="chip"><input type="checkbox" id="c2" checked>RK2</label><label class="chip"><input type="checkbox" id="c3" checked>RK4</label></div>
+<div class="cd g" id="ee" style="margin-top:6px"></div>
+<p class="mut" style="margin-top:10px">Con h grande, Euler se desvía mucho. RK4 casi se pega a la curva incluso con pasos grandes.</p>
+</div></div>
+</section>
+
+<section><div class="part">Parte 3</div>
+<h2>Ejercicio: la cola de un router</h2>
+
+<div class="grid c2"><div id="p3a"></div><div class="cd w"><svg viewBox="0 0 500 170" role="img" aria-label="Paquetes que entran a la cola de un router y salen"><rect x="210" y="62" width="130" height="42" rx="6" fill="none" stroke="var(--line)" stroke-width="3"/><g fill="var(--g3)"><rect x="216" y="68" width="16" height="30"/><rect x="236" y="68" width="16" height="30"/><rect x="256" y="68" width="16" height="30"/><rect x="276" y="68" width="16" height="30"/><rect x="296" y="68" width="16" height="30"/></g><rect x="350" y="52" width="56" height="62" rx="8" fill="var(--g)" stroke="var(--line)" stroke-width="3"/><text x="378" y="88" text-anchor="middle">router</text><g class="pk"><rect class="a" x="6" y="76" width="14" height="14"/><rect class="a" x="6" y="76" width="14" height="14" style="animation-delay:-.75s"/><rect class="a" x="6" y="76" width="14" height="14" style="animation-delay:-1.5s"/><rect class="a" x="6" y="76" width="14" height="14" style="animation-delay:-2.25s"/><rect class="o" x="412" y="76" width="14" height="14"/><rect class="o" x="412" y="76" width="14" height="14" style="animation-delay:-2.5s"/></g><text x="100" y="140" text-anchor="middle">entran λ por segundo</text><text x="275" y="50" text-anchor="middle">cola Q</text><text x="450" y="140" text-anchor="middle">salen μ·Q</text></svg></div></div>
+</section>
+
+<section><div class="part">Parte 3</div>
+<h2>Euler y RK2 paso a paso</h2>
+
+<div id="p3b" class="grid c2"></div>
+</section>
+
+<section><div class="part">Parte 3</div>
+<h2>RK4: calcular k₁, k₂, k₃, k₄</h2>
+
+<div id="p3c"></div>
+</section>
+
+<section><div class="part">Parte 3</div>
+<h2>Comparación con la solución exacta</h2>
+<div class="gctl" data-bar="h,n,q0,lam,mu"></div>
+
+<div id="p3d" class="grid c2"></div>
+</section>
+
+<section><div class="part">Parte 3</div>
+<h2>Mini simulador</h2>
+<p>Elige en cuántos pasos dividir el intervalo hasta t = <b id="tt">1</b> y mira cómo cambia el error.</p><div class="gctl" data-bar="h,n,q0,lam,mu"></div>
+<label class="ff" style="font-size:.9rem">Pasos N: <span id="nv">1</span> → h = <span id="hv">1</span></label>
+<input type="range" id="sl" min="0" max="5" value="0" aria-label="Número de pasos">
+<table style="margin-top:12px" id="stb"></table>
+<p class="mut" style="margin-top:10px">Las barras usan escala logarítmica: cada marca hacia la izquierda es un error unas diez veces menor.</p>
+</section>
+
+<section><div class="part">Parte 4</div>
+<h2>Artículo 1: redes (colas de routers)</h2>
+<div class="grid c2">
+<div>
+<div class="cd g st" data-n="1"><h3>Fluid Models and Solutions for Large-Scale IP Networks</h3><p class="mut">Liu, Lo Presti, Misra, Towsley y Gu (2003). ACM SIGMETRICS '03.</p></div>
+<p class="st" data-n="2" style="margin-top:12px"><b>Problema:</b> simular una red de routers con colas y muchos flujos TCP, para conocer la longitud de las colas, la pérdida de paquetes y la latencia.</p>
+<p class="st" data-n="3"><b>Método:</b> resuelven las ecuaciones diferenciales con Runge-Kutta de paso fijo, programado en C, con paso h = 1 ms.</p>
+<p class="st" data-n="4"><b>Resultado:</b> simularon una red de más de mil nodos y 176 000 flujos TCP, mucho más rápido que un simulador de paquetes (ns) y con buena precisión.</p></div>
+<div class="cd w st" data-n="5"><h3>La misma fórmula que usamos</h3><p class="eq">y((n+1)h) = y(nh) + (h/6)(k₁ + 2k₂ + 2k₃ + k₄)</p><p class="mut">En el artículo, la cola de un router cambia según lo que llega menos la capacidad del enlace: la misma idea de nuestro ejercicio dQ/dt = λ − μQ.</p></div>
+</div>
+<p class="mut st" data-n="6" style="margin-top:12px"><a href="https://eeweb.engineering.nyu.edu/faculty/yongliu/docs/sig03.pdf" target="_blank" rel="noopener">Ver el artículo (PDF)</a></p>
+</section>
+<section><div class="part">Parte 4</div>
+<h2>Artículo 2: epidemias (modelo SIR)</h2>
+<div class="grid c2">
+<div>
+<div class="cd g st" data-n="1"><h3>Simulación de dos enfermedades epidemiológicas de República Dominicana a través del modelo SIR</h3><p class="mut">Florentino Lorenzo y Ramírez Contrera (2019). ROCA, 15(4).</p></div>
+<p class="st" data-n="2" style="margin-top:12px"><b>Problema:</b> simular los casos sospechosos de Zika y Chikungunya de 2016 en República Dominicana.</p>
+<p class="st" data-n="3"><b>Método:</b> modelo SIR (susceptibles, infectados, recuperados) resuelto numéricamente con Runge-Kutta de cuarto orden.</p>
+<p class="st" data-n="4"><b>Datos:</b> población de 10 135 105 habitantes, 37 semanas epidemiológicas y tasa de recuperación γ = 0.003861, con varios valores de la tasa de infección β.</p></div>
+<div>
+<div class="cd w st" data-n="5"><h3>Modelo SIR clásico</h3><p class="eq">dS/dt = −β·S·I</p><p class="eq">dI/dt = β·S·I − γ·I</p><p class="eq">dR/dt = γ·I</p><p class="mut">RK4 se aplica igual: se calculan k₁ a k₄ para cada ecuación en cada paso.</p></div>
+<p class="st" data-n="6" style="margin-top:12px"><b>Conclusión del artículo:</b> las soluciones numéricas se comportaron de forma parecida a lo observado, con exactitud aceptable y sin inestabilidades falsas.</p>
+</div></div>
+<p class="mut st" data-n="6"><a href="https://dialnet.unirioja.es/descarga/articulo/7121976.pdf" target="_blank" rel="noopener">Ver el artículo (PDF)</a></p>
+</section>
+<section><div class="part">Parte 4</div>
+<h2>Implementación</h2>
+<div class="grid c2">
+<div class="cd"><h3>Pseudocódigo RK4</h3>
+<p class="st" data-n="1">1. Ingresar f(x, y).</p><p class="st" data-n="2">2. Establecer x₀ e y₀.</p><p class="st" data-n="3">3. Definir el paso h.</p><p class="st" data-n="4">4. Calcular k₁, k₂, k₃, k₄.</p><p class="st" data-n="5">5. Aplicar la fórmula de RK4.</p><p class="st" data-n="6">6. Actualizar x.</p><p class="st" data-n="7">7. Repetir hasta el final del intervalo.</p><p class="st" data-n="8">8. Mostrar resultados.</p></div>
+<div class="cd g st" data-n="9"><h3>Simulador</h3><p>Ingreso de la ecuación y condiciones iniciales, selección del paso, cálculo con Euler, RK2 y RK4, visualización de pendientes, tablas y gráficas comparativas.</p>
+<p class="mut"><a href="https://github.com/milaydimullisaca/METODOS-NUMERICOS-V-SEMESTRE" target="_blank" rel="noopener">Repositorio en GitHub</a></p></div>
+</div>
+</section>
+
+<section><div class="part">Parte 4</div>
+<h2>Conclusiones</h2>
+<div class="grid c3">
+<div class="cd st" data-n="1"><span class="star"><span>01</span></span><p>Runge-Kutta aproxima soluciones de EDO calculando y combinando diferentes pendientes.</p></div>
+<div class="cd w st" data-n="2"><span class="star"><span>02</span></span><p>RK2 mejora a Euler; RK4 usa cuatro pendientes y logra mayor precisión: error 14.06 → 1.94 → 0.016.</p></div>
+<div class="cd g st" data-n="3"><span class="star"><span>03</span></span><p>El simulador aplica el método en la práctica: facilita cálculos, visualización y comprensión.</p></div>
+</div>
+<p class="mut st" data-n="4" style="margin-top:24px">Referencias: Chapra, S. y Canale, R. (2007). Métodos numéricos para ingenieros. McGraw-Hill. · Nakamura, S. (1992). Métodos numéricos aplicados con software. Prentice-Hall. · Liu, Y., Lo Presti, F., Misra, V., Towsley, D. y Gu, Y. (2003). Fluid models and solutions for large-scale IP networks. ACM SIGMETRICS. · Florentino Lorenzo, A. y Ramírez Contrera, F. J. (2019). Simulación de dos enfermedades epidemiológicas de República Dominicana a través del modelo SIR. ROCA, 15(4).</p>
+<p class="ff st" data-n="5" style="font-size:1.6rem;margin-top:16px">¡Gracias!</p>
+</section>
+
+</div>
+<div class="nav"><button id="bp">◀</button><button id="bn" class="go">Siguiente ▶</button><button id="ba">▶ Animar</button><button id="br">Inicio</button><button id="bf">⛶ Pantalla completa</button><span class="pg" id="pg"></span></div>
+<div class="dots" id="dt"></div>
+</main>
+<script>
+const S=[...document.querySelectorAll("section")],$=s=>document.querySelector(s);
+let si=0,st=0,T=null;
+const pts=[];for(let i=0;i<24;i++){const r=i%2?40:50,a=i*Math.PI/12;pts.push((50+r*Math.cos(a)).toFixed(1)+"% "+(50+r*Math.sin(a)).toFixed(1)+"%")}
+document.documentElement.style.setProperty("--clip","polygon("+pts.join(",")+")");
+const mx=i=>Math.max(0,...[...S[i].querySelectorAll("[data-n]")].map(e=>+e.dataset.n));
+// gráfica de la tangente
+(function(){const X=t=>40+t*330,Y=q=>240-(q-45)*2.4,ex=t=>250-200*Math.exp(-.4*t);let d="";for(let i=0;i<=30;i++){const t=i/30;d+=(i?"L":"M")+X(t).toFixed(1)+" "+Y(ex(t)).toFixed(1)}
+if($("#ch"))$("#ch").innerHTML=`<line x1="40" y1="240" x2="380" y2="240" stroke="var(--line)" stroke-width="2"/><line x1="40" y1="20" x2="40" y2="240" stroke="var(--line)" stroke-width="2"/>
+<text x="40" y="258" text-anchor="middle">t = 0</text><text x="370" y="258" text-anchor="middle">t = 1</text>
+<g class="sv" data-n="3"><path d="${d}" fill="none" stroke="var(--tx)" stroke-width="3"/><circle cx="${X(0)}" cy="${Y(50)}" r="6" fill="var(--tx)"/><text x="48" y="${Y(50)+16}">Q₀ = 50</text><text x="${X(.5)}" y="${Y(ex(.5))+22}" text-anchor="middle">exacta</text></g>
+<line class="sv dr" data-n="4" pathLength="1" x1="${X(0)}" y1="${Y(50)}" x2="${X(1)}" y2="${Y(130)}" stroke="var(--hot)" stroke-width="4"/>
+<g class="sv" data-n="4"><circle cx="${X(1)}" cy="${Y(130)}" r="6" fill="var(--hot)"/><text x="${X(1)-8}" y="${Y(130)-8}" text-anchor="end">Euler 130</text><circle cx="${X(1)}" cy="${Y(ex(1))}" r="6" fill="var(--g3)" stroke="var(--line)" stroke-width="2"/><text x="${X(1)-8}" y="${Y(ex(1))+20}" text-anchor="end">exacto 115.94</text></g>`})();
+// simulador
+function stp(m,t,y,h){const f=(t,q)=>100-.4*q,k1=f(t,y);if(m==1)return y+h*k1;const k2=f(t+h/2,y+h/2*k1);if(m==2)return y+h*k2;const k3=f(t+h/2,y+h/2*k2),k4=f(t+h,y+h*k3);return y+h/6*(k1+2*k2+2*k3+k4)}
+function run(m,N){let y=50,t=0;const h=1/N;for(let i=0;i<N;i++){y=stp(m,t,y,h);t+=h}return y}
+const NS=[1,2,4,5,10,20];
+function sim(){const N=NS[$("#sl").value],ex=250-200*Math.exp(-.4);$("#nv").textContent=N;$("#hv").textContent=+(1/N).toFixed(4);
+ const w=e=>Math.max(2,Math.min(100,(Math.log10(Math.max(e,1e-8))+8)/(Math.log10(15)+8)*100));
+ $("#stb").innerHTML="<tr><th>Método</th><th>Q(1)</th><th>Error</th><th style='width:38%'>Error (log)</th></tr>"+[["Euler",1],["RK2",2],["RK4",4]].map(([n,m])=>{const v=run(m,N),e=Math.abs(v-ex);return `<tr><td>${n}</td><td>${v.toFixed(6)}</td><td>${e.toFixed(6)}</td><td><div class="bar" style="width:${w(e)}%"></div></td></tr>`}).join("")+`<tr><td>Exacto</td><td>${ex.toFixed(6)}</td><td>0</td><td></td></tr>`}
+$("#sl").oninput=sim;sim();
+// pestañas
+document.querySelectorAll("#tb button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tb button").forEach(x=>x.classList.toggle("on",x==b));const p=b.closest("section").querySelectorAll(".pn");p.forEach((e,i)=>e.classList.toggle("on",i==b.dataset.t))});
+// navegación
+$("#dt").innerHTML=S.map((_,i)=>`<i data-i="${i}" title="Diapositiva ${i+1}"></i>`).join("");
+$("#dt").onclick=e=>{if(e.target.dataset.i){stop();si=+e.target.dataset.i;st=0;show()}};
+function show(){$(".slide").className="slide "+(si%3==0?"vio":"bei");S.forEach((s,i)=>s.classList.toggle("cur",i==si));
+ S[si].querySelectorAll("[data-n]").forEach(e=>e.classList.toggle("on",+e.dataset.n<=st));
+ document.querySelectorAll("#dt i").forEach((d,i)=>d.classList.toggle("cur",i==si));
+ $("#pg").textContent=(si+1)+" / "+S.length;$("#bp").disabled=si==0&&st==0;$("#bn").disabled=si==S.length-1&&st>=mx(si);$("#ba").textContent=T?"⏸ Pausar":"▶ Animar"}
+function next(){if(st<mx(si))st++;else if(si<S.length-1){si++;st=0}else stop();show()}
+function prev(){if(st>0)st--;else if(si>0){si--;st=mx(si)}show()}
+function stop(){if(T){clearInterval(T);T=null}}
+$("#bn").onclick=()=>{stop();next()};$("#bp").onclick=()=>{stop();prev()};
+$("#br").onclick=()=>{stop();si=0;st=0;show()};
+$("#ba").onclick=()=>{if(T){stop();show();return}if(si==S.length-1&&st>=mx(si)){si=0;st=0}T=setInterval(next,2000);show()};
+$("#bf").onclick=()=>{const d=document,e=d.documentElement;try{if(d.fullscreenElement)d.exitFullscreen();else(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}catch(x){}};
+if(!(document.fullscreenEnabled||document.webkitFullscreenEnabled))$("#bf").style.display="none";
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="f"||e.key=="F")$("#bf").click()});
+document.addEventListener("keydown",e=>{if(e.target.tagName=="INPUT")return;if(e.key=="ArrowRight"||e.key==" "){e.preventDefault();stop();next()}if(e.key=="ArrowLeft"){stop();prev()}});
+// ===== Parte 3 interactiva =====
+const P={lam:100,mu:.4,q0:50,h:1,n:1,ce:false,ex:'100-0.4*Q',bad:false};
+const fm=v=>(+(+v).toFixed(6)).toString().replace('-','−');
+function comp(s){let b=s.replace(/\^/g,'**');const chk=b.replace(/\b(exp|sin|cos|sqrt|log|abs|pow|tan)\b/g,'').replace(/e[+-]?\d+/gi,'');if(!/^[\d\s+\-*\/().,tQ]*$/.test(chk))throw 0;b=b.replace(/\b(exp|sin|cos|sqrt|log|abs|pow|tan)\b/g,'Math.$1');const g=new Function('t','Q','return ('+b+')');if(!isFinite(g(0,1)))throw 0;return g}
+function getF(){P.bad=false;if(P.ce){try{return comp(P.ex)}catch(e){P.bad=true}}return (t,q)=>P.lam-P.mu*q}
+function sg(m,t,y,h,f){const k1=f(t,y);if(m==1)return{k:[k1],y:y+h*k1};const k2=f(t+h/2,y+h/2*k1);if(m==2)return{k:[k1,k2],y:y+h*k2};const k3=f(t+h/2,y+h/2*k2),k4=f(t+h,y+h*k3);return{k:[k1,k2,k3,k4],y:y+h/6*(k1+2*k2+2*k3+k4)}}
+function exact(t,f,cu){if(!cu){if(Math.abs(P.mu)<1e-12)return P.q0+P.lam*t;const e=P.lam/P.mu;return e+(P.q0-e)*Math.exp(-P.mu*t)}const N=Math.max(200,Math.ceil(t/.005)),h=t/N;let y=P.q0;for(let i=0;i<N;i++)y=sg(4,i*h,y,h,f).y;return y}
+function reveal(){S[si].querySelectorAll('[data-n]').forEach(e=>e.classList.toggle('on',+e.dataset.n<=st))}
+function p3(){
+ const f=getF(),cu=P.ce&&!P.bad,lam=P.lam,mu=P.mu,h=P.h,q0=P.q0,n=P.n;
+ const ev=(q,k)=>cu?'= <b>'+fm(k)+'</b>':'= '+fm(lam)+' − '+fm(mu)+'('+fm(q)+') = <b>'+fm(k)+'</b>';
+ const ode=cu?P.ex.replace(/\*/g,'·'):fm(lam)+' − '+fm(mu)+'·Q';
+ const E=sg(1,0,q0,h,f),R2=sg(2,0,q0,h,f),R4=sg(4,0,q0,h,f);
+ $('#p3a').innerHTML=`<p class='st' data-n='1'>A un router llegan <b>${fm(lam)}</b> paquetes por segundo y en cada segundo procesa el <b>${fm(mu*100)}%</b> de los que tiene en cola. Al inicio hay <b>${fm(q0)}</b>. Q(t) = paquetes en la cola.</p><div class='cd g st' data-n='2'><span class='fl'>Fórmula general del problema de valor inicial</span><p class='eq'>dy/dx = f(x, y), &nbsp; y(x₀) = y₀</p><span class='fl'>Nuestro modelo (y = Q, x = t)</span><p class='eq'>dQ/dt = f(t, Q) = ${ode}</p><p class='eq'>Q(0) = ${fm(q0)}, &nbsp; h = ${fm(h)}, &nbsp; t₁ = ${fm(h)}</p></div><p class='st' data-n='3' style='margin-top:12px'>Se busca <b>Q(${fm(h)})</b> con Euler, RK2 y RK4, y se compara con la solución exacta${n>1?' hasta t = '+fm(n*h):''}.</p>`;
+ const qm=q0+h/2*R2.k[0];
+ $('#p3b').innerHTML=`<div class='cd'><h3>Euler</h3><div class='st' data-n='1'><span class='fl'>Fórmula: k₁ = f(tₙ, Qₙ)</span><p class='eq'>k₁ = f(0, ${fm(q0)}) ${ev(q0,E.k[0])}</p></div><div class='st' data-n='2'><span class='fl'>Fórmula: Qₙ₊₁ = Qₙ + h·k₁</span><p class='eq'>Q₁ = ${fm(q0)} + ${fm(h)}(${fm(E.k[0])}) = <span class='res'>${fm(E.y)}</span></p></div></div><div class='cd w'><h3>RK2 (punto medio)</h3><div class='st' data-n='3'><span class='fl'>Fórmula: k₁ = f(tₙ, Qₙ)</span><p class='eq'>k₁ = f(0, ${fm(q0)}) = ${fm(R2.k[0])}</p></div><div class='st' data-n='4'><span class='fl'>Fórmula: k₂ = f(tₙ + h/2, Qₙ + (h/2)·k₁)</span><p class='eq'>k₂ = f(${fm(h/2)}, ${fm(qm)}) ${ev(qm,R2.k[1])}</p></div><div class='st' data-n='5'><span class='fl'>Fórmula: Qₙ₊₁ = Qₙ + h·k₂</span><p class='eq'>Q₁ = ${fm(q0)} + ${fm(h)}(${fm(R2.k[1])}) = <span class='res'>${fm(R2.y)}</span></p></div></div>`;
+ const k=R4.k,qs=[q0,q0+h/2*k[0],q0+h/2*k[1],q0+h*k[2]],ts=[0,h/2,h/2,h],nm=['inicio','medio','medio','final'];
+ $('#p3c').innerHTML=`<div class='grid c4'>`+k.map((v,i)=>`<div class='cd ${['','w','g','w'][i]} st' data-n='${i+1}'><h3>k${'₁₂₃₄'[i]} · ${nm[i]}</h3><span class='fl'>${['k₁ = f(tₙ, Qₙ)','k₂ = f(tₙ + h/2, Qₙ + (h/2)·k₁)','k₃ = f(tₙ + h/2, Qₙ + (h/2)·k₂)','k₄ = f(tₙ + h, Qₙ + h·k₃)'][i]}</span><p class='mut'>f(${fm(ts[i])}, ${fm(qs[i])})</p><p class='ff' style='font-size:1.5rem'>${fm(v)}</p></div>`).join('')+`</div><div class='st' data-n='5' style='margin-top:14px'><span class='fl'>Fórmula: Qₙ₊₁ = Qₙ + (h/6)(k₁ + 2k₂ + 2k₃ + k₄)</span><p class='eq'>Q₁ = ${fm(q0)} + (${fm(h)}/6)(${fm(k[0])} + 2·${fm(k[1])} + 2·${fm(k[2])} + ${fm(k[3])})</p><p class='eq'>Q₁ = ${fm(q0)} + (${fm(h)}/6)(${fm(k[0]+2*k[1]+2*k[2]+k[3])})</p></div><p class='st' data-n='6'><span class='res'>Q₁ = ${fm(R4.y)}</span> &nbsp; aproximación final en t = ${fm(h)}</p>`;
+ const T=n*h,ys=[[q0],[q0],[q0]],M=[1,2,4];
+ for(let i=0;i<n;i++)M.forEach((m,j)=>ys[j].push(sg(m,i*h,ys[j][i],h,f).y));
+ const ex=i=>exact(i*h,f,cu);
+ let tb=`<tr><th>t</th><th>${cu?'Referencia':'Exacto'}</th><th>Euler</th><th>RK2</th><th>RK4</th></tr>`,last=[];
+ for(let i=0;i<=n;i++){const e=ex(i);tb+=`<tr><td>${fm(i*h)}</td><td>${e.toFixed(6)}</td>`+ys.map((a,j)=>`<td${j==2?" class='b'":''}>${a[i].toFixed(6)}<small>error ${Math.abs(a[i]-e).toFixed(6)}</small></td>`).join('')+'</tr>';if(i==n)last=ys.map(a=>Math.abs(a[i]-e))}
+ const best=['Euler','RK2','RK4'][last.indexOf(Math.min(...last))];
+ const fx=cu?'Sin fórmula exacta: la referencia es un RK4 con pasos muy pequeños.':(Math.abs(mu)<1e-12?`Q(t) = ${fm(q0)} + ${fm(lam)}·t`:`Q(t) = ${fm(lam/mu)} + (${fm(q0-lam/mu)})e<sup>−${fm(mu)}·t</sup>`);
+ const cv=[];for(let i=0;i<=60;i++){const t=T*i/60;cv.push(exact(t,f,cu))}
+ const all=cv.concat(...ys),lo0=Math.min(...all),hi0=Math.max(...all),pd=(hi0-lo0||1)*.1,lo=lo0-pd,hi=hi0+pd;
+ const X=t=>46+t/T*340,Y=q=>230-(q-lo)/(hi-lo)*200;
+ let sv=`<line x1='46' y1='230' x2='390' y2='230' stroke='var(--line)' stroke-width='2'/><line x1='46' y1='24' x2='46' y2='230' stroke='var(--line)' stroke-width='2'/><text x='46' y='250' text-anchor='middle'>0</text><text x='386' y='250' text-anchor='middle'>${fm(T)}</text><text x='40' y='${Y(hi0)+4}' text-anchor='end'>${fm(hi0.toFixed(2))}</text><text x='40' y='${Y(lo0)+4}' text-anchor='end'>${fm(lo0.toFixed(2))}</text><path d='${cv.map((q,i)=>(i?'L':'M')+X(T*i/60).toFixed(1)+' '+Y(q).toFixed(1)).join('')}' fill='none' stroke='var(--tx)' stroke-width='3'/>`;
+ ['#d9732f','#2a9d8f','#3a5fb0'].forEach((c,j)=>{sv+=`<polyline class='ani' pathLength='1' fill='none' stroke='${c}' stroke-width='3' points='${ys[j].map((q,i)=>X(i*h).toFixed(1)+','+Y(q).toFixed(1)).join(' ')}'/>`+ys[j].map((q,i)=>`<circle cx='${X(i*h)}' cy='${Y(q)}' r='3.5' fill='${c}'/>`).join('')});
+ $('#p3d').innerHTML=`<div><span class='fl st' data-n='1'>Fórmula de la solución exacta</span><p class='eq st' data-n='1'>${fx}</p><span class='fl st' data-n='2'>Error absoluto = |Q aproximado − Q exacto|</span><div class='tw st' data-n='2' style='max-height:44vh;overflow:auto'><table>${tb}</table></div><p class='st' data-n='4' style='margin-top:10px'>Con estos datos, <b>${best}</b> queda más cerca de la ${cu?'referencia':'solución exacta'} en t = ${fm(T)}.</p></div><div class='cd w st' data-n='3'><svg viewBox='0 0 420 260' role='img' aria-label='Curva exacta y aproximaciones numéricas'>${sv}</svg><p class='mut' style='margin:6px 0 0'><b style='color:#d9732f'>Euler</b> · <b style='color:#2a9d8f'>RK2</b> · <b style='color:#3a5fb0'>RK4</b> · curva oscura = ${cu?'referencia':'exacta'}</p></div>`;
+ sim2();reveal();
+}
+function sim2(){
+ const f=getF(),cu=P.ce&&!P.bad,T=P.h*P.n,N=NS[$('#sl').value],e=exact(T,f,cu);
+ $('#nv').textContent=N;$('#hv').textContent=+(T/N).toFixed(4);$('#tt').textContent=fm(T);
+ const run=m=>{let y=P.q0;for(let i=0;i<N;i++)y=sg(m,i*T/N,y,T/N,f).y;return y};
+ const r=[['Euler',1],['RK2',2],['RK4',4]].map(([n,m])=>{const v=run(m);return[n,v,Math.abs(v-e)]});
+ const mx=Math.max(...r.map(a=>a[2]),1e-6),w=er=>Math.max(2,Math.min(100,(Math.log10(Math.max(er,1e-8))+8)/(Math.log10(mx)+8)*100));
+ $('#stb').innerHTML='<tr><th>Método</th><th>Q(T)</th><th>Error</th><th style="width:38%">Error (log)</th></tr>'+r.map(a=>`<tr><td>${a[0]}</td><td>${a[1].toFixed(6)}</td><td>${a[2].toFixed(6)}</td><td><div class="bar" style="width:${w(a[2])}%"></div></td></tr>`).join('')+`<tr><td>${cu?'Referencia':'Exacto'}</td><td>${e.toFixed(6)}</td><td>0</td><td></td></tr>`;
+}
+$('#sl').oninput=sim2;
+// ===== gráficos interactivos con barras =====
+const FN=(t,q)=>P.lam-P.mu*q;
+const exq=t=>Math.abs(P.mu)<1e-9?P.q0+P.lam*t:P.lam/P.mu+(P.q0-P.lam/P.mu)*Math.exp(-P.mu*t);
+const C4=['#d9732f','#2a9d8f','#c9a227','#e0483c'];
+function stepChart(id,m){
+ const h=P.h,q0=P.q0,e1=exq(h),r=sg(m,0,q0,h,FN),k=r.k,y1=r.y,tx='var(--tx)';
+ const qa=q0+h/2*k[0],qb=m==4?q0+h/2*k[1]:0,qc=m==4?q0+h*k[2]:0,sl=(t0,q,kk,t)=>q+kk*(t-t0);
+ const ys=[q0,e1,y1,q0+h*k[0]];
+ if(m>=2)ys.push(qa);
+ if(m==2)ys.push(sl(h/2,qa,k[1],.3*h),sl(h/2,qa,k[1],.7*h));
+ if(m==4)ys.push(qb,qc,sl(h/2,qa,k[1],.35*h),sl(h/2,qa,k[1],.65*h),sl(h/2,qb,k[2],.35*h),sl(h/2,qb,k[2],.65*h),sl(h,qc,k[3],.85*h));
+ let lo=Math.min(...ys),hi=Math.max(...ys);const pd=(hi-lo||1);lo-=pd*.12;hi+=pd*.5;
+ const X=t=>50+t/h*440,Y=q=>270-(q-lo)/(hi-lo)*240;
+ let d='';for(let i=0;i<=30;i++){const t=h*i/30;d+=(i?'L':'M')+X(t).toFixed(1)+' '+Y(exq(t)).toFixed(1)}
+ const L=(n,a,b,c,e,col,w)=>`<line class='sv dr' data-n='${n}' pathLength='1' x1='${X(a)}' y1='${Y(b)}' x2='${X(c)}' y2='${Y(e)}' stroke='${col}' stroke-width='${w||4}' stroke-linecap='round'/>`;
+ const D=(n,t,q,col,s,dx,dy)=>`<g class='sv' data-n='${n}'><circle cx='${X(t)}' cy='${Y(q)}' r='6' fill='${col}' stroke='var(--line)' stroke-width='2'/>${s?`<text x='${X(t)+dx}' y='${Y(q)+dy}'>${s}</text>`:''}</g>`;
+ const Tx=(n,row,s,col)=>`<text class='sv' data-n='${n}' x='62' y='${34+row*18}' style='fill:${col};font-weight:700'>${s}</text>`;
+ const E=(n,q,s)=>D(n,h,e1,'#b3a2dd','exacto',18,4)+`<line class='sv' data-n='${n}' x1='${X(h)+12}' y1='${Y(e1)}' x2='${X(h)+12}' y2='${Y(q)}' stroke='#d9732f' stroke-width='3'/>`+(s?`<text class='sv' data-n='${n}' x='${X(h)+18}' y='${(Y(e1)+Y(q))/2+4}'>${s}</text>`:'');
+ let o=`<line x1='50' y1='270' x2='510' y2='270' stroke='var(--line)' stroke-width='2'/><line x1='50' y1='30' x2='50' y2='270' stroke='var(--line)' stroke-width='2'/><text x='50' y='290' text-anchor='middle'>t = 0</text><text x='490' y='290' text-anchor='middle'>t = ${fm(h)}</text><g class='sv' data-n='1'><path d='${d}' fill='none' stroke='var(--tx)' stroke-width='3'/><circle cx='${X(0)}' cy='${Y(q0)}' r='6' fill='var(--tx)'/><text x='${X(0)+10}' y='${Y(q0)+18}'>Q₀ = ${fm(q0)}</text><text x='${X(.55*h)}' y='${Y(exq(.55*h))+24}'>curva exacta</text></g>`;
+ const eerr=fm(Math.abs(y1-e1));
+ if(m==1)o+=L(2,0,q0,h,q0+h*k[0],C4[0])+Tx(2,0,'k₁ = '+fm(k[0])+' (tangente)',C4[0])+D(3,h,y1,C4[0],'Euler '+fm(y1),18,-12)+E(3,y1,'error '+eerr);
+ if(m==2){const a=.3*h,b=.7*h;o+=L(2,0,q0,h/2,qa,C4[0])+D(2,h/2,qa,C4[0],'punto medio',10,-12)+Tx(2,0,'k₁ = '+fm(k[0])+': medio paso',C4[0])+L(3,a,sl(h/2,qa,k[1],a),b,sl(h/2,qa,k[1],b),C4[1],6)+Tx(3,1,'k₂ = '+fm(k[1])+' en el punto medio',C4[1])+L(4,0,q0,h,y1,tx,5)+D(4,h,y1,tx,'RK2 '+fm(y1),18,22)+E(4,y1)+Tx(4,2,'usamos k₂ en todo el paso',tx)}
+ if(m==4){const sg2=(c,kk,qq,a,b,col)=>L(c,a*h,sl(c==3?h/2:c==4?h/2:h,qq,kk,a*h),b*h,sl(c==3?h/2:c==4?h/2:h,qq,kk,b*h),col,6);
+  o+=L(2,0,q0,h/2,qa,C4[0])+D(2,h/2,qa,C4[0])+Tx(2,0,'k₁ = '+fm(k[0]),C4[0])
+   +sg2(3,k[1],qa,.35,.65,C4[1])+L(3,0,q0,h/2,qb,C4[1],3)+D(3,h/2,qb,C4[1])+Tx(3,1,'k₂ = '+fm(k[1]),C4[1])
+   +sg2(4,k[2],qb,.35,.65,C4[2])+L(4,0,q0,h,qc,C4[2],3)+D(4,h,qc,C4[2])+Tx(4,2,'k₃ = '+fm(k[2]),C4[2])
+   +sg2(5,k[3],qc,.85,1,C4[3])+Tx(5,3,'k₄ = '+fm(k[3]),C4[3])
+   +L(6,0,q0,h,y1,tx,5)+D(6,h,y1,tx,'RK4 '+fm(y1),18,-10)+E(6,y1)+Tx(6,4,'promedio ponderado = '+fm((y1-q0)/h),tx)}
+ $('#'+id).innerHTML=o;
+}
+function capt(m,id){
+ const h=P.h,q0=P.q0,r=sg(m,0,q0,h,FN),k=r.k,y1=r.y,e1=exq(h),er=fm(Math.abs(y1-e1));
+ const p=(n,t)=>`<p class='st' data-n='${n}'>${t}</p>`,cd=(n,fo,sub)=>`<div class='cd g st' data-n='${n}'><p class='eq'>${fo}</p><p class='mut'>${sub}</p></div>`;
+ let o=p(1,`Partimos de <b>Q₀ = ${fm(q0)}</b>. La curva oscura es la solución exacta, que en la práctica no conocemos.`);
+ if(m==1)o+=p(2,`Medimos la pendiente ahí: <b>k₁ = ${fm(k[0])}</b>. Trazamos la tangente y avanzamos <b>h = ${fm(h)}</b> en línea recta.`)+p(3,`Llegamos a <b>${fm(y1)}</b>, pero la curva real está en ${fm(e1)}. Error: <b>${er}</b>.`)+cd(3,'Qₙ₊₁ = Qₙ + h·k₁','1 pendiente · orden 1');
+ if(m==2)o+=p(2,`Medimos <b>k₁ = ${fm(k[0])}</b>, pero solo para avanzar <b>medio paso</b> y llegar al punto medio (${fm(h/2)}, ${fm(q0+h/2*k[0])}).`)+p(3,`Ahí medimos otra pendiente: <b>k₂ = ${fm(k[1])}</b>, la inclinación de la curva en la mitad del intervalo.`)+p(4,`Usamos k₂ <b>desde el inicio</b> y para todo el paso: llegamos a <b>${fm(y1)}</b> (error ${er}).`)+cd(4,'Qₙ₊₁ = Qₙ + h·k₂','2 pendientes · orden 2');
+ if(m==4){const qa=q0+h/2*k[0],qb=q0+h/2*k[1],qc=q0+h*k[2];o+=p(2,`<b>k₁ = ${fm(k[0])}</b> nos lleva al punto medio (${fm(h/2)}, ${fm(qa)}).`)+p(3,`<b>k₂ = ${fm(k[1])}</b>, medida en ese punto medio, da otro punto medio: (${fm(h/2)}, ${fm(qb)}).`)+p(4,`<b>k₃ = ${fm(k[2])}</b>, medida allí, nos lleva al paso completo: (${fm(h)}, ${fm(qc)}).`)+p(5,`<b>k₄ = ${fm(k[3])}</b> se mide al final del intervalo.`)+p(6,`Promedio ponderado (k₁ + 2k₂ + 2k₃ + k₄)/6 = <b>${fm((y1-q0)/h)}</b>. Con esa pendiente llegamos a <b>${fm(y1)}</b> (error ${er}).`)+cd(6,'Qₙ₊₁ = Qₙ + (h/6)(k₁ + 2k₂ + 2k₃ + k₄)','4 pendientes · orden 4')}
+ $('#'+id).innerHTML=o;
+}
+function expl(){
+ const T=5,N=Math.max(1,Math.round(T/P.h)),h=T/N,X=t=>40+t*88;
+ const cv=[];for(let i=0;i<=60;i++)cv.push(exq(T*i/60));
+ const runs=[[1,'c1','#d9732f','Euler'],[2,'c2','#2a9d8f','RK2'],[4,'c3','#3a5fb0','RK4']].map(([m,c,col,n])=>{let y=P.q0;const a=[y];for(let i=0;i<N;i++){y=sg(m,i*h,y,h,FN).y;a.push(y)}return{c,col,n,a}});
+ const all=cv.concat(...runs.map(r=>r.a));let lo=Math.min(...all),hi=Math.max(...all);const pd=(hi-lo||1)*.08;lo-=pd;hi+=pd;
+ const Y=q=>270-(q-lo)/(hi-lo)*230;
+ let o=`<line x1='40' y1='270' x2='490' y2='270' stroke='var(--line)' stroke-width='2'/><line x1='40' y1='30' x2='40' y2='270' stroke='var(--line)' stroke-width='2'/>`;
+ [0,1,2,3,4,5].forEach(t=>o+=`<text x='${X(t)}' y='288' text-anchor='middle'>${t}</text>`);
+ [lo+pd,(lo+hi)/2,hi-pd].forEach(q=>o+=`<text x='34' y='${Y(q)+4}' text-anchor='end'>${fm(q.toFixed(1))}</text><line x1='40' x2='490' y1='${Y(q)}' y2='${Y(q)}' stroke='var(--line)' opacity='.15'/>`);
+ o+=`<path d='${cv.map((q,i)=>(i?'L':'M')+X(T*i/60).toFixed(1)+' '+Y(q).toFixed(1)).join('')}' fill='none' stroke='var(--tx)' stroke-width='3'/><text x='${X(3.6)}' y='${Y(exq(3.6))-12}'>exacta</text>`;
+ let info=`<div>Paso real: h = ${fm(h)} (${N} pasos hasta t = 5)</div>`;
+ runs.forEach(r=>{if($('#'+r.c).checked)o+=`<polyline class='ani' pathLength='1' points='${r.a.map((q,i)=>X(i*h).toFixed(1)+','+Y(q).toFixed(1)).join(' ')}' fill='none' stroke='${r.col}' stroke-width='3'/>`+r.a.map((q,i)=>`<circle cx='${X(i*h)}' cy='${Y(q)}' r='3.5' fill='${r.col}'/>`).join('');
+  info+=`<div><b style='color:${r.col}'>${r.n}</b>: Q(5) = ${r.a[N].toFixed(3)}, error ${Math.abs(r.a[N]-exq(5)).toFixed(3)}</div>`});
+ $('#ex').innerHTML=o;$('#ee').innerHTML=info+`<div>Exacto: Q(5) = ${exq(5).toFixed(3)}</div>`;
+}
+['c1','c2','c3'].forEach(i=>$('#'+i).onchange=()=>redraw(false));
+const SL={h:['Paso h',.1,2,.1],q0:['Q₀',0,200,5],lam:['λ llegada',0,200,5],mu:['μ salida',.05,1,.05],n:['Pasos n',1,20,1]};
+document.querySelectorAll('.gctl').forEach(c=>{c.innerHTML=c.dataset.bar.split(',').map(k=>`<label>${SL[k][0]} = <b data-v='${k}'></b><input type='range' data-g='${k}' min='${SL[k][1]}' max='${SL[k][2]}' step='${SL[k][3]}' aria-label='${SL[k][0]}'></label>`).join('')+`<button data-r='1'>Restablecer</button>`});
+function fillG(){document.querySelectorAll('input[data-g]').forEach(i=>i.value=P[i.dataset.g]);document.querySelectorAll('b[data-v]').forEach(b=>b.textContent=fm(P[b.dataset.v]))}
+let tmr;const SV='#g1,#g2,#g3,#ex';
+function redraw(fast){
+ if(fast)document.querySelectorAll(SV).forEach(s=>s.classList.add('nodr'));
+ stepChart('g1',1);stepChart('g2',2);stepChart('g3',4);capt(1,'cp1');capt(2,'cp2');capt(4,'cp3');expl();p3();
+ if(fast){clearTimeout(tmr);tmr=setTimeout(()=>document.querySelectorAll(SV).forEach(s=>s.classList.remove('nodr')),700)}
+}
+document.addEventListener('input',e=>{const i=e.target,k=i.dataset&&i.dataset.g;if(!k)return;const v=parseFloat(i.value);if(!isFinite(v))return;P[k]=k=='n'?Math.round(v):v;fillG();redraw(true)});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.g)e.target.blur()});
+document.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.r){Object.assign(P,{lam:100,mu:.4,q0:50,h:1,n:1});fillG();redraw(true)}});
+fillG();redraw(false);
+show();
+</script>
+</body>
+</html>

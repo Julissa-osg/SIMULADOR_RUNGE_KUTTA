@@ -43,6 +43,31 @@ export const PROBLEM_PRESETS: ProblemPreset[] = [
     },
   },
   {
+    id: 'board-exp',
+    code: 'CASO PIZARRA // y\' = y',
+    title: 'Crecimiento Exponencial Puro (Ejemplo k₁..k₄)',
+    domain: 'Ejemplo Didáctico',
+    summary:
+      'Ecuación y\' = f(t, y) = y con condición inicial y(0) = 1 y paso h = 0.2 (h/2 = 0.1). Produce k₁ = 1, k₂ = 1.1, k₃ = 1.11, k₄ = 1.222 y y₁ = 1.2214.',
+    realWorldWhy:
+      'Es el ejemplo clásico para verificar a mano cada pendiente porque evaluar f(t, y) = y consiste en tomar directamente la segunda coordenada.',
+    equationDisplay: 'dy/dt = y',
+    exactDisplay: 'y(t) = e^t',
+    unitsX: 't',
+    unitsY: 'y(t)',
+    config: {
+      id: 'board-exp',
+      indepVar: 't',
+      depVar: 'y',
+      equationExpr: 'y',
+      exactExpr: 'exp(t)',
+      x0: 0,
+      y0: 1,
+      h: 0.2,
+      xf: 1,
+    },
+  },
+  {
     id: 'cpu-cooling',
     code: 'CASO 02 // TERMODINÁMICA DE HARDWARE',
     title: 'Enfriamiento Térmico de un Procesador (Ley de Newton)',
@@ -268,5 +293,51 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
       'Alcanza orden global O(h⁴) sin calcular derivadas parciales ni derivadas de orden superior, combinando cuatro pendientes ponderadas.',
     synergyWithRK:
       'Culmina el curso integrando la idea de pasos discretos, interpolación de pendientes y cuadratura ponderada en un solo algoritmo general.',
+  },
+];
+
+export interface ScientificArticle {
+  id: string;
+  tag: string;
+  title: string;
+  authorsYear: string;
+  venue: string;
+  problem: string;
+  methodUsed: string;
+  keyResult: string;
+  equation: string;
+  pdfUrl: string;
+}
+
+export const SCIENTIFIC_ARTICLES: ScientificArticle[] = [
+  {
+    id: 'liu-2003-ip',
+    tag: 'ARTÍCULO 1 // REDES IP (DIAPOSITIVA 17)',
+    title: 'Fluid Models and Solutions for Large-Scale IP Networks',
+    authorsYear: 'Liu, Lo Presti, Misra, Towsley y Gu (2003)',
+    venue: "ACM SIGMETRICS '03",
+    problem:
+      'Simular redes con cientos de routers y flujos TCP para conocer la longitud de colas, pérdida de paquetes y latencia sin la lentitud de simular paquete por paquete.',
+    methodUsed:
+      'Ecuaciones diferenciales de flujo fluido resueltas con Runge-Kutta de cuarto orden (RK4) de paso fijo en lenguaje C con h = 1 ms.',
+    keyResult:
+      'Simularon una red de más de 1,000 nodos y 176,000 flujos TCP mucho más rápido que un simulador discreto (ns) manteniendo alta precisión.',
+    equation: 'dQ/dt = λ(t) − μ(t)·Q  (misma estructura que nuestro ejercicio dQ/dt = 100 − 0.4Q)',
+    pdfUrl: 'https://eeweb.engineering.nyu.edu/faculty/yongliu/docs/sig03.pdf',
+  },
+  {
+    id: 'florentino-2019-sir',
+    tag: 'ARTÍCULO 2 // EPIDEMIAS SIR (DIAPOSITIVA 18)',
+    title: 'Simulación de dos enfermedades epidemiológicas de República Dominicana a través del modelo SIR',
+    authorsYear: 'Florentino Lorenzo y Ramírez Contrera (2019)',
+    venue: 'ROCA, 15(4)',
+    problem:
+      'Simular la evolución de casos sospechosos de Zika y Chikungunya de 2016 en una población de 10,135,105 habitantes durante 37 semanas epidemiológicas.',
+    methodUsed:
+      'Sistema acoplado de 3 EDO (Susceptibles, Infectados, Recuperados) resuelto numéricamente con RK4 usando γ = 0.003861 y distintos valores de β.',
+    keyResult:
+      'Las trayectorias numéricas reprodujeron el comportamiento observado con exactitud aceptable y sin inestabilidades numéricas falsas.',
+    equation: 'dS/dt = −β·S·I,   dI/dt = β·S·I − γ·I,   dR/dt = γ·I',
+    pdfUrl: 'https://dialnet.unirioja.es/descarga/articulo/7121976.pdf',
   },
 ];

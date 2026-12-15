@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { OdeConfig, SimulationResult } from '../../core/odeSolvers';
-import { SlopeZoomChart, SubStepStage } from '../charts/SlopeZoomChart';
+import { SlopeZoomChart, SubStepStage, ZoomMethodMode } from '../charts/SlopeZoomChart';
+import { StepResolutionPanel } from '../StepResolutionPanel';
 
 interface StepByStepStationProps {
   config: OdeConfig;
@@ -73,6 +74,7 @@ export const StepByStepStation: React.FC<StepByStepStationProps> = ({
 }) => {
   const [stage, setStage] = useState<SubStepStage>('compare');
   const [codeLang, setCodeLang] = useState<CodeLang>('pseudo');
+  const [zoomMethod, setZoomMethod] = useState<ZoomMethodMode>('all');
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   const safeIdx = result.valid && result.steps.length > 0
@@ -221,83 +223,47 @@ export const StepByStepStation: React.FC<StepByStepStationProps> = ({
 
       <div className="step-layout">
         {/* Columna izquierda: Zoom geométrico y sustitución matemática exacta */}
-        <div className="panel">
-          <div className="panel-header">
-            <span className="panel-title">PENDIENTES PASO n={safeIdx}</span>
-            <span className="mono" style={{ fontSize: 11, color: '#38e8b0' }}>
-              h = {step.hUsed}
-            </span>
-          </div>
-          <div className="panel-body">
-            <div className="scope-screen" style={{ marginBottom: 12 }}>
-              <SlopeZoomChart step={step} indepVar={iv} depVar={dv} stage={stage} />
-            </div>
-
-            <div className="formula-box">
-              <div>
-                <strong>Condición de partida del paso {safeIdx}:</strong> {iv}_{safeIdx} ={' '}
-                {step.x.toFixed(4)}, {dv}_{safeIdx} (RK4) = {step.yRK4.toFixed(6)}, h = {step.hUsed}
-              </div>
-              <div style={{ color: '#9aa6b5' }}>
-                f({iv}, {dv}) = {config.equationExpr}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="panel">
+            <div className="panel-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <span className="panel-title">PENDIENTES PASO n={safeIdx} (h={step.hUsed})</span>
+              <div className="btn-row">
+                {(['euler', 'rk2', 'rk4', 'all'] as ZoomMethodMode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`btn btn-sm ${zoomMethod === m ? 'btn-active' : ''}`}
+                    onClick={() => setZoomMethod(m)}
+                  >
+                    {m === 'all' ? 'Todos' : m.toUpperCase()}
+                  </button>
+                ))}
               </div>
             </div>
-
-            <div className="formula-box k1" style={{ opacity: stage === 'init' ? 0.55 : 1 }}>
-              <div>
-                <strong>k₁ (pendiente inicial):</strong> f({step.x.toFixed(3)}, {step.yRK4.toFixed(4)}) ={' '}
-                <span style={{ color: '#ff6b6b' }}>{step.rk4.k1.toFixed(6)}</span>
-              </div>
-            </div>
-
-            <div className="formula-box k2" style={{ opacity: stage === 'init' || stage === 'k1' ? 0.55 : 1 }}>
-              <div>
-                <strong>k₂ (1.ª pendiente punto medio):</strong>
-              </div>
-              <div>
-                f({step.x.toFixed(3)} + {(step.hUsed / 2).toFixed(3)}, {step.yRK4.toFixed(4)} +{' '}
-                {(step.hUsed / 2).toFixed(3)}·({step.rk4.k1.toFixed(4)})) = f({step.rk4.xMid.toFixed(3)},{' '}
-                {step.rk4.yMid1.toFixed(4)}) ={' '}
-                <span style={{ color: '#f5b041' }}>{step.rk4.k2.toFixed(6)}</span>
-              </div>
-            </div>
-
-            <div className="formula-box k3" style={{ opacity: stage === 'k3' || stage === 'k4' || stage === 'update' || stage === 'compare' ? 1 : 0.55 }}>
-              <div>
-                <strong>k₃ (2.ª pendiente punto medio corregida):</strong>
-              </div>
-              <div>
-                f({step.rk4.xMid.toFixed(3)}, {step.yRK4.toFixed(4)} + {(step.hUsed / 2).toFixed(3)}·(
-                {step.rk4.k2.toFixed(4)})) = f({step.rk4.xMid.toFixed(3)}, {step.rk4.yMid2.toFixed(4)}) ={' '}
-                <span style={{ color: '#60a5fa' }}>{step.rk4.k3.toFixed(6)}</span>
-              </div>
-            </div>
-
-            <div className="formula-box k4" style={{ opacity: stage === 'k4' || stage === 'update' || stage === 'compare' ? 1 : 0.55 }}>
-              <div>
-                <strong>k₄ (pendiente al final del intervalo):</strong>
-              </div>
-              <div>
-                f({step.rk4.xEnd.toFixed(3)}, {step.yRK4.toFixed(4)} + {step.hUsed}·(
-                {step.rk4.k3.toFixed(4)})) = f({step.rk4.xEnd.toFixed(3)}, {step.rk4.yEnd.toFixed(4)}) ={' '}
-                <span style={{ color: '#c084fc' }}>{step.rk4.k4.toFixed(6)}</span>
-              </div>
-            </div>
-
-            <div className="formula-box final">
-              <div>
-                <strong>Actualización RK4:</strong> {dv}_{safeIdx + 1} = {step.yRK4.toFixed(4)} + (
-                {step.hUsed}/6)·({step.rk4.k1.toFixed(4)} + 2·{step.rk4.k2.toFixed(4)} + 2·
-                {step.rk4.k3.toFixed(4)} + {step.rk4.k4.toFixed(4)}) ={' '}
-                <span style={{ color: '#38e8b0', fontWeight: 600 }}>{step.rk4.yNext.toFixed(6)}</span>
-              </div>
-              <div style={{ marginTop: 4, color: '#9aa6b5' }}>
-                Euler en este paso: {step.euler.yNext.toFixed(6)} (k₁={step.euler.k1.toFixed(4)}) | RK2 punto medio:{' '}
-                {step.rk2.yNext.toFixed(6)} (k₂={step.rk2.k2.toFixed(4)}) |{' '}
-                {result.hasClosedExact ? 'Exacta' : 'Ref'}: {rowNext.reference.toFixed(6)}
+            <div className="panel-body">
+              <div className="scope-screen">
+                <SlopeZoomChart
+                  step={step}
+                  indepVar={iv}
+                  depVar={dv}
+                  stage={stage}
+                  methodMode={zoomMethod}
+                  exactSegment={result.denseReference.filter(
+                    (p) => p.x >= step.x - 1e-9 && p.x <= step.xNext + 1e-9
+                  )}
+                  exactNext={rowNext.reference}
+                />
               </div>
             </div>
           </div>
+
+          <StepResolutionPanel
+            config={config}
+            step={step}
+            rowNext={rowNext}
+            hasClosedExact={result.hasClosedExact}
+            defaultTab={zoomMethod === 'all' ? 'rk4' : zoomMethod}
+          />
         </div>
 
         {/* Columna derecha: Algoritmo sincronizado + Registros en memoria */}

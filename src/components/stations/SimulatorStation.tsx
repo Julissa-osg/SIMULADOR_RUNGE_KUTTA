@@ -6,6 +6,7 @@ import { PROBLEM_PRESETS, ProblemPreset } from '../../core/presets';
 import { ConvergenceChart } from '../charts/ConvergenceChart';
 import { ErrorChart } from '../charts/ErrorChart';
 import { ChannelVisibility, TrajectoryChart } from '../charts/TrajectoryChart';
+import { StepResolutionPanel } from '../StepResolutionPanel';
 
 type ScopeTab = 'trajectories' | 'error' | 'convergence';
 type PlaybackSpeed = 0.5 | 1 | 2 | 4;
@@ -52,6 +53,8 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
   const [visibleStep, setVisibleStep] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
+  const [routerLambda, setRouterLambda] = useState<number>(100);
+  const [routerMu, setRouterMu] = useState<number>(0.4);
 
   const trajectorySvgRef = useRef<SVGSVGElement | null>(null);
   const errorSvgRef = useRef<SVGSVGElement | null>(null);
@@ -209,7 +212,11 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               className={`btn btn-sm ${
                 config.id === 'router-queue' && config.xf === 1 ? 'btn-active' : ''
               }`}
-              onClick={() => onSelectPreset(PROBLEM_PRESETS[0], 1)}
+              onClick={() => {
+                setRouterLambda(100);
+                setRouterMu(0.4);
+                onSelectPreset(PROBLEM_PRESETS[0], 1);
+              }}
             >
               Informe (t₁=1)
             </button>
@@ -218,11 +225,102 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               className={`btn btn-sm ${
                 config.id === 'router-queue' && config.xf === 10 ? 'btn-active' : ''
               }`}
-              onClick={() => onSelectPreset(PROBLEM_PRESETS[0], 10)}
+              onClick={() => {
+                setRouterLambda(100);
+                setRouterMu(0.4);
+                onSelectPreset(PROBLEM_PRESETS[0], 10);
+              }}
             >
               Router [0, 10]
             </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${config.id === 'board-exp' ? 'btn-active' : ''}`}
+              onClick={() => onSelectPreset(PROBLEM_PRESETS[1])}
+            >
+              Pizarra (y&apos;=y)
+            </button>
           </div>
+
+          {config.id === 'router-queue' && (
+            <div className="formula-box" style={{ marginBottom: 12 }}>
+              <div className="mono" style={{ fontSize: 10.5, color: '#38e8b0', marginBottom: 6 }}>
+                PARÁMETROS ROUTER (λ − μ·Q)
+              </div>
+              <div className="grid-2col">
+                <div className="field-group" style={{ marginBottom: 4 }}>
+                  <label className="field-label">
+                    <span>λ llegada</span>
+                    <span>{routerLambda}</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={200}
+                    step={5}
+                    value={routerLambda}
+                    onChange={(e) => {
+                      const lam = Number(e.target.value);
+                      setRouterLambda(lam);
+                      const eq = lam / routerMu;
+                      onApplyConfig(
+                        {
+                          ...config,
+                          equationExpr: `${lam} - ${routerMu}*Q`,
+                          exactExpr: `${eq} + (${config.y0} - ${eq})*exp(-${routerMu}*t)`,
+                        },
+                        false
+                      );
+                    }}
+                  />
+                </div>
+                <div className="field-group" style={{ marginBottom: 4 }}>
+                  <label className="field-label">
+                    <span>μ salida</span>
+                    <span>{routerMu}</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={routerMu}
+                    onChange={(e) => {
+                      const mu = Number(e.target.value);
+                      setRouterMu(mu);
+                      const eq = routerLambda / mu;
+                      onApplyConfig(
+                        {
+                          ...config,
+                          equationExpr: `${routerLambda} - ${mu}*Q`,
+                          exactExpr: `${eq} + (${config.y0} - ${eq})*exp(-${mu}*t)`,
+                        },
+                        false
+                      );
+                    }}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                <span className="mono" style={{ fontSize: 10.5, color: '#9aa6b5', marginRight: 4 }}>
+                  N pasos:
+                </span>
+                {[1, 2, 4, 5, 10, 20].map((nDiv) => {
+                  const targetH = Number(((config.xf - config.x0) / nDiv).toFixed(4));
+                  return (
+                    <button
+                      key={nDiv}
+                      type="button"
+                      className={`btn btn-sm ${Math.abs(config.h - targetH) < 1e-4 ? 'btn-active' : ''}`}
+                      onClick={() => onApplyConfig({ ...config, h: targetH }, false)}
+                    >
+                      {nDiv}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmitProblem}>
             <div className="field-group">
@@ -641,6 +739,21 @@ export const SimulatorStation: React.FC<SimulatorStationProps> = ({
               <div className="telemetry-sub">Err: {currentRow.errEuler.toFixed(6)}</div>
             </div>
           </div>
+        )}
+
+        {/* Resolución algebraica estilo pizarra sincronizada con el paso activo */}
+        {result.valid && result.steps.length > 0 && (
+          <StepResolutionPanel
+            config={config}
+            step={activeCalculatedStep ?? result.steps[0]}
+            rowNext={
+              activeCalculatedStep
+                ? result.rows[activeCalculatedStep.index + 1]
+                : result.rows[1]
+            }
+            hasClosedExact={result.hasClosedExact}
+            defaultTab="rk4"
+          />
         )}
 
         {/* Tabla progresiva de pasos */}

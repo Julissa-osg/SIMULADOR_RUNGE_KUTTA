@@ -169,25 +169,28 @@ export const CourseAdvantageStation: React.FC = () => {
         </div>
       </div>
 
-      {/* Bloque C: Conclusiones técnicas (Sección 7 del informe) */}
+      {/* Bloque C: Conclusiones y Referencias (Diapositiva 20 / Sección 7) */}
       <div className="panel">
         <div className="panel-header">
-          <span className="panel-title">CONCLUSIONES DE INGENIERÍA (SECCIÓN 7 DEL INFORME)</span>
+          <span className="panel-title">CONCLUSIONES Y REFERENCIAS (PARTE 4)</span>
         </div>
         <div className="panel-body">
-          <div className="grid-2col">
+          <div className="grid-2col" style={{ marginBottom: 12 }}>
             <div className="formula-box" style={{ marginBottom: 0 }}>
-              <strong>1. Equilibrio precisión / costo computacional:</strong> Con solo 4 evaluaciones de f(x, y) por paso, RK4 alcanza error global O(h⁴). En el problema del router (h = 1, t = 1), reduce el error absoluto de 14.064009 (Euler) a 0.015991 (879× más preciso).
+              <strong>01 · Combinación de pendientes:</strong> Runge-Kutta aproxima soluciones de EDO calculando y combinando diferentes pendientes dentro de cada intervalo sin requerir derivadas de orden superior.
             </div>
             <div className="formula-box" style={{ marginBottom: 0, borderLeftColor: '#60a5fa' }}>
-              <strong>2. Cero derivadas analíticas de orden superior:</strong> A diferencia de las series de Taylor o Newton-Raphson, Runge-Kutta no requiere derivar simbólicamente f(x, y), lo que facilita su programación genérica en simuladores.
+              <strong>02 · Salto de precisión (Euler → RK2 → RK4):</strong> En el ejercicio del router (h=1, t=1), RK2 mejora a Euler y RK4 reduce drásticamente el error absoluto: 14.064009 → 1.935991 → 0.015991.
             </div>
             <div className="formula-box" style={{ marginBottom: 0, borderLeftColor: '#f5b041' }}>
-              <strong>3. Control del paso h y estabilidad:</strong> Como advierte la Sección 3.5 del informe, RK4 no es incondicionalmente estable; elegir un paso h demasiado grande puede generar oscilaciones o divergencia.
+              <strong>03 · Aplicación práctica en Ingeniería:</strong> El simulador automatiza cálculos repetitivos, facilita la visualización de errores y conecta la teoría con sistemas reales (redes TCP/IP y modelo epidemiológico SIR).
             </div>
             <div className="formula-box" style={{ marginBottom: 0, borderLeftColor: '#c084fc' }}>
-              <strong>4. Cierre integrador del curso:</strong> Mientras los temas 1–7 resuelven problemas estáticos (tablas, matrices, raíces o áreas), Runge-Kutta modela la evolución continua en el tiempo de sistemas reales de redes, hardware y software.
+              <strong>04 · Ventaja frente al curso (Temas 1–7):</strong> A diferencia de los métodos estáticos (tablas, matrices, raíces o áreas), RK4 modela la evolución dinámica continua dy/dx = f(x, y) incluso sin solución analítica.
             </div>
+          </div>
+          <div className="mono" style={{ fontSize: 11, color: '#9aa6b5', lineHeight: 1.6 }}>
+            <strong>Referencias:</strong> Chapra, S. y Canale, R. (2007). <em>Métodos numéricos para ingenieros</em>. McGraw-Hill. · Nakamura, S. (1992). <em>Métodos numéricos aplicados con software</em>. Prentice-Hall. · Liu, Y. et al. (2003). <em>Fluid models and solutions for large-scale IP networks</em>. ACM SIGMETRICS. · Florentino Lorenzo, A. y Ramírez Contrera, F. J. (2019). <em>Simulación de dos enfermedades epidemiológicas de República Dominicana a través del modelo SIR</em>. ROCA, 15(4).
           </div>
         </div>
       </div>
