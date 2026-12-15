@@ -169,11 +169,21 @@ export const PROBLEM_PRESETS: ProblemPreset[] = [
   },
 ];
 
+export interface CourseTopicScores {
+  overall: number;
+  precision: number;
+  dynamic: number;
+  autonomy: number;
+}
+
 export interface CourseTopicComparison {
   number: string;
   dateEx: string;
   dateEv: string;
   name: string;
+  shortName: string;
+  shortContrast: string;
+  scores: CourseTopicScores;
   solvesWhat: string;
   requiresWhat: string;
   limitationForDynamicSystems: string;
@@ -187,6 +197,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '27/10',
     dateEv: '29/10',
     name: 'Método de Newton (Interpolación)',
+    shortName: '01 Newton (Interp.)',
+    shortContrast: 'Solo une datos ya medidos; RK4 construye la trayectoria futura desde (x₀, y₀).',
+    scores: { overall: 38, precision: 60, dynamic: 15, autonomy: 35 },
     solvesWhat: 'Construye un polinomio que pasa exactamente por una tabla discreta de puntos (xᵢ, yᵢ) ya conocidos.',
     requiresWhat: 'Contar previamente con mediciones o datos tabulados de la función.',
     limitationForDynamicSystems:
@@ -201,6 +214,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '03/11',
     dateEv: '05/11',
     name: 'Gauss, Gauss-Jordan y Descomposición LU',
+    shortName: '02 Gauss / LU',
+    shortContrast: 'Resuelve sistemas lineales estáticos Ax=b; RK4 integra sistemas dinámicos no lineales.',
+    scores: { overall: 42, precision: 85, dynamic: 10, autonomy: 40 },
     solvesWhat: 'Resuelve sistemas de ecuaciones lineales algebraicas A·x = b en estado estacionario.',
     requiresWhat: 'Relaciones estrictamente lineales y un sistema estático independiente del tiempo.',
     limitationForDynamicSystems:
@@ -215,6 +231,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '10/11',
     dateEv: '12/11',
     name: 'Regresión por Mínimos Cuadrados',
+    shortName: '03 Mín. Cuadrados',
+    shortContrast: 'Ajusta tendencias históricas empíricas; RK4 predice la evolución física real.',
+    scores: { overall: 40, precision: 55, dynamic: 20, autonomy: 40 },
     solvesWhat: 'Ajusta una curva empírica (recta o polinomio) que minimiza el error cuadrático sobre datos históricos ruidosos.',
     requiresWhat: 'Un historial de observaciones previas; no incorpora leyes físicas ni tasas de cambio.',
     limitationForDynamicSystems:
@@ -229,6 +248,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '17/11',
     dateEv: '19/11',
     name: 'Raíces de Ecuaciones (Newton-Raphson / Secante)',
+    shortName: '04 Raphson / Secante',
+    shortContrast: 'Halla un punto raíz f(x)=0 (y exige derivada en Raphson); RK4 traza toda la curva O(h⁴).',
+    scores: { overall: 48, precision: 80, dynamic: 20, autonomy: 45 },
     solvesWhat: 'Encuentra un valor puntual x* donde una función algebraica cumple f(x*) = 0.',
     requiresWhat: 'Una ecuación estática; además Newton-Raphson exige la derivada analítica f\'(x).',
     limitationForDynamicSystems:
@@ -243,6 +265,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '24/11',
     dateEv: '26/11',
     name: 'Métodos de 2 Puntos (Bisección / Regla Falsa)',
+    shortName: '05 Métodos 2 Puntos',
+    shortContrast: 'Solo busca ceros en [a, b] 1D; RK4 acopla x e y para simular trayectorias.',
+    scores: { overall: 35, precision: 45, dynamic: 15, autonomy: 55 },
     solvesWhat: 'Aísla una raíz de g(x) = 0 dentro de un intervalo cerrado [a, b] con cambio de signo.',
     requiresWhat: 'Una función continua 1D y dos extremos con signos opuestos.',
     limitationForDynamicSystems:
@@ -257,6 +282,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '01/12',
     dateEv: '03/12',
     name: 'Diferenciación Numérica',
+    shortName: '06 Diferenciación',
+    shortContrast: 'Estima pendientes desde datos y amplifica ruido; RK4 integra pendientes de forma estable.',
+    scores: { overall: 44, precision: 50, dynamic: 35, autonomy: 45 },
     solvesWhat: 'Aproxima la derivada f\'(x) a partir de valores discretos cercanos (diferencias finitas).',
     requiresWhat: 'Conocer previamente la función o tabla y(x) para estimar su pendiente.',
     limitationForDynamicSystems:
@@ -271,6 +299,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '10/12',
     dateEv: '10/12',
     name: 'Integración Numérica (Trapecio / Simpson)',
+    shortName: '07 Integración Num.',
+    shortContrast: 'Solo integra y\'=g(x) sin y; RK4 generaliza Simpson 1/3 a dy/dx=f(x,y).',
+    scores: { overall: 68, precision: 90, dynamic: 55, autonomy: 65 },
     solvesWhat: 'Calcula el área bajo una curva ∫ g(x) dx cuando el integrando depende solo de la variable independiente x.',
     requiresWhat: 'Que la derivada y\' = g(x) NO dependa de la variable dependiente y.',
     limitationForDynamicSystems:
@@ -285,6 +316,9 @@ export const COURSE_TOPICS: CourseTopicComparison[] = [
     dateEx: '15/12',
     dateEv: '17/12',
     name: 'Método de Runge-Kutta (Tema Actual)',
+    shortName: '08 Runge-Kutta (RK4)',
+    shortContrast: 'Máximo rendimiento en EDO dinámicas O(h⁴) con 4 evaluaciones y sin derivadas simbólicas.',
+    scores: { overall: 96, precision: 96, dynamic: 100, autonomy: 95 },
     solvesWhat: 'Resuelve Problemas de Valor Inicial dy/dx = f(x, y), y(x₀) = y₀ para sistemas dinámicos reales.',
     requiresWhat: 'Solo la función f(x, y), la condición inicial (x₀, y₀) y el tamaño de paso h.',
     limitationForDynamicSystems:
