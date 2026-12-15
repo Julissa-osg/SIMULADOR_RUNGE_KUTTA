@@ -23,9 +23,6 @@ export const CourseAdvantageStation: React.FC = () => {
       <div className="panel">
         <div className="panel-header">
           <span className="panel-title">RENDIMIENTO FRENTE A LOS 8 TEMAS DEL CURSO</span>
-          <span className="mono" style={{ fontSize: 11, color: '#38e8b0' }}>
-            Clic en una barra para comparar
-          </span>
         </div>
         <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <CoursePerformanceChart
